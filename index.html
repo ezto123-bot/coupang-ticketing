@@ -424,6 +424,7 @@
       autoGrade: 'VIP석',
       seatHoldDeadlinePerf: 0,
       seatHoldRemainSec: 480,
+      soldOutNotified: false,
 
       // Step 5 결제
       deliveryMethod: 'mobile', // 'mobile' | 'delivery'
@@ -714,6 +715,7 @@
       state.activeZoneId = null;
       state.seatMode = 'map';
       state.floorFilter = 'ALL';
+      state.soldOutNotified = false;
       state.agreeAllTerms = false;
       state.agreeSubTerms = { refund: false, privacy: false, antiScalp: false };
       state.pinInput = '';
@@ -1437,9 +1439,98 @@
       return list.filter((s) => s.status === 'avail' || s.status === 'selected').length;
     }
 
+    function getTotalRemainSeats() {
+      return CONCERT_INFO.zones.reduce((sum, z) => sum + getZoneRemainCount(z.id), 0);
+    }
+
     function zoneHasHotCancel(zoneId) {
       const list = state.seatMap[zoneId] || [];
       return list.some((s) => s.status === 'avail' && s.isHotCancel);
+    }
+
+    function spawnHotCancelSeat() {
+      const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const randomZone = CONCERT_INFO.zones[Math.floor(Math.random() * CONCERT_INFO.zones.length)];
+      const soldList = (state.seatMap[randomZone.id] || []).filter((s) => s.status === 'sold');
+      if (soldList.length > 0) {
+        const pick = soldList[Math.floor(Math.random() * soldList.length)];
+        const life = diff.cancelLife[0] + Math.random() * (diff.cancelLife[1] - diff.cancelLife[0]);
+        pick.status = 'avail';
+        pick.isHotCancel = true;
+        pick.cancelExpireAt = performance.now() + life;
+      }
+    }
+
+    function switchToCancelModeInStep4() {
+      state.settings.mode = 'cancel';
+      state.soldOutNotified = false;
+      state.activeZoneId = null;
+      syncSettingsUI();
+
+      // 전환 즉시 취소표 2석 생성 및 주기적 취켓팅 루프 시작
+      spawnHotCancelSeat();
+      spawnHotCancelSeat();
+      if (!state.timers.cancelSpawnInterval) {
+        const diff = DIFFICULTY_CFG[state.settings.difficulty];
+        state.timers.cancelSpawnInterval = setInterval(() => {
+          if (state.step !== 4 || state.settings.mode !== 'cancel') return;
+          spawnHotCancelSeat();
+          updateStep4DynamicUI();
+        }, diff.cancelSpawnInterval);
+      }
+
+      updateStep4DynamicUI();
+      showToast('🍇 취켓팅 모드로 전환! 반짝이는 구역의 취소표를 잡으세요!', 'info');
+    }
+
+    function triggerSoldOutFailureModal() {
+      const overlay = $('#modalOverlay');
+      const card = $('#modalCard');
+      if (!overlay || !card) return;
+
+      const isTwoTicketLack = getTotalRemainSeats() === 1 && state.settings.ticketCount === 2;
+      card.innerHTML = `
+        <div class="space-y-1.5 text-center">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300">
+            ${isTwoTicketLack ? '잔여 좌석 부족' : '전석 매진'}
+          </span>
+          <h3 class="text-base font-black text-white">😢 센둥이들 보러 안갈거야!?</h3>
+          <p class="text-xs text-gray-300 leading-relaxed">
+            ${
+              isTwoTicketLack
+                ? '잔여 좌석이 1석만 남아 2매 예매가 불가능합니다.\n이거 첫콘인데 성공해야겠지? 다시 도전해 보세요!'
+                : '이거 첫콘인데 성공해야겠지?\n처음부터 다시 도전하거나 이 자리에서 취소표를 노려보세요!'
+            }
+          </p>
+        </div>
+        <div class="space-y-2">
+          <button id="btnModalRetrySoldOut" type="button" class="w-full py-3 rounded-2xl bg-[#00A7F6] hover:bg-[#0295DB] text-white text-xs font-black btn-press">
+            🔄 처음부터 다시 도전하기
+          </button>
+          <button id="btnModalSwitchCancel" type="button" class="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black btn-press">
+            🍇 이 자리에서 취켓팅(취소표) 도전
+          </button>
+          <button id="btnModalCloseSoldOut" type="button" class="w-full py-2 rounded-xl bg-[#1E2536] text-gray-300 text-[11px] font-bold btn-press">
+            닫고 배치도 확인하기
+          </button>
+        </div>
+      `;
+
+      overlay.classList.remove('hidden');
+      $('#btnModalRetrySoldOut').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+        resetSimulation(false);
+      };
+      $('#btnModalSwitchCancel').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+        switchToCancelModeInStep4();
+      };
+      $('#btnModalCloseSoldOut').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+      };
     }
 
     function startSeatSimulationLoops() {
@@ -1532,23 +1623,26 @@
           }
         }
 
-        if (changed) updateStep4DynamicUI();
+        if (changed) {
+          updateStep4DynamicUI();
+          if (
+            state.settings.mode === 'normal' &&
+            !state.soldOutNotified &&
+            getTotalRemainSeats() < state.settings.ticketCount
+          ) {
+            state.soldOutNotified = true;
+            SoundFX.error();
+            triggerSoldOutFailureModal();
+          }
+        }
       }, diff.drainInterval);
 
       // 취켓팅 모드 취소표 생성 루프
       if (state.settings.mode === 'cancel') {
         state.timers.cancelSpawnInterval = setInterval(() => {
           if (state.step !== 4) return;
-          const randomZone = CONCERT_INFO.zones[Math.floor(Math.random() * CONCERT_INFO.zones.length)];
-          const soldList = (state.seatMap[randomZone.id] || []).filter((s) => s.status === 'sold');
-          if (soldList.length > 0) {
-            const pick = soldList[Math.floor(Math.random() * soldList.length)];
-            const life = diff.cancelLife[0] + Math.random() * (diff.cancelLife[1] - diff.cancelLife[0]);
-            pick.status = 'avail';
-            pick.isHotCancel = true;
-            pick.cancelExpireAt = performance.now() + life;
-            updateStep4DynamicUI();
-          }
+          spawnHotCancelSeat();
+          updateStep4DynamicUI();
         }, diff.cancelSpawnInterval);
       }
     }
@@ -1617,6 +1711,16 @@
       };
 
       updateStep4DynamicUI();
+
+      if (
+        state.settings.mode === 'normal' &&
+        !state.soldOutNotified &&
+        getTotalRemainSeats() < state.settings.ticketCount
+      ) {
+        state.soldOutNotified = true;
+        SoundFX.error();
+        triggerSoldOutFailureModal();
+      }
     }
 
     function updateStep4DynamicUI() {
@@ -2155,6 +2259,36 @@
       const count = state.selectedSeats.length;
       const need = state.settings.ticketCount;
       const ready = count === need;
+      const isSoldOut = state.settings.mode === 'normal' && getTotalRemainSeats() < need;
+
+      if (isSoldOut) {
+        footer.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-center justify-between text-[11px] px-0.5">
+              <span class="text-rose-400 font-extrabold">😢 잔여 좌석이 매진되어 예매할 수 없습니다</span>
+              <span class="text-gray-400 font-bold shrink-0 ml-2">${count}/${need}매</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnFooterSwitchCancel" type="button" class="py-3.5 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black btn-press">
+                🍇 취켓팅 전환
+              </button>
+              <button id="btnFooterRetrySoldOut" type="button" class="py-3.5 rounded-2xl bg-[#00A7F6] hover:bg-[#0295DB] text-white text-xs font-black shadow-lg shadow-sky-500/25 btn-press">
+                🔄 다시 도전하기
+              </button>
+            </div>
+          </div>
+        `;
+        $('#btnFooterSwitchCancel').onclick = () => {
+          SoundFX.click();
+          switchToCancelModeInStep4();
+        };
+        $('#btnFooterRetrySoldOut').onclick = () => {
+          SoundFX.click();
+          resetSimulation(false);
+        };
+        return;
+      }
+
       const summaryText = count > 0
         ? state.selectedSeats.map((s) => `${s.zoneName} ${s.label}`).join(', ')
         : '좌석을 선택해 주세요';
