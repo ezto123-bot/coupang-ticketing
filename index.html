@@ -245,6 +245,7 @@
           <button data-setting="difficulty" data-value="easy" class="setting-btn px-2 py-1 rounded-md font-semibold transition">쉬움</button>
           <button data-setting="difficulty" data-value="normal" class="setting-btn px-2 py-1 rounded-md font-semibold transition">보통</button>
           <button data-setting="difficulty" data-value="hell" class="setting-btn px-2 py-1 rounded-md font-semibold transition">지옥🔥</button>
+          <button data-setting="difficulty" data-value="inferno" class="setting-btn px-2 py-1 rounded-md font-semibold transition">불지옥💀</button>
         </div>
 
         <!-- 카운트다운 -->
@@ -693,6 +694,17 @@
         cancelIntervalMs: [1500, 3000],
         cancelHoldMs: [1900, 3200],
         queueMult: 2.2
+      },
+      inferno: {
+        label: '불지옥💀',
+        badgeClass: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/45 shadow-sm shadow-fuchsia-500/20',
+        initialSoldRatio: 0.87,
+        drainIntervalMs: 170,
+        drainBatch: [10, 22],
+        iseonjwaProb: 0.62,
+        cancelIntervalMs: [1800, 3600],
+        cancelHoldMs: [1100, 1900],
+        queueMult: 3.5
       }
     };
 
@@ -700,44 +712,40 @@
        3. 앱 전역 상태 (Step 1 ~ Step 6)
        ========================================================================= */
     const state = {
-      nickname: '',
-      hasEnteredApp: false,
-
-      settings: {
-        mode: 'regular',      // 'regular' | 'cancel'
-        difficulty: 'normal', // 'easy' | 'normal' | 'hell'
-        countdownSec: 5,      // 3 | 5 | 10
-        qty: 1,               // 1 | 2
-        captchaEnabled: true  // 안심예매 보안문자 ON/OFF (기본 ON)
-      },
-
-      // 현재 단계: 1(상세/오픈대기), 2(회차/동의), 3(대기열), 3.5(안심예매 보안문자), 4(좌석선택), 5(쿠페이결제), 6(완료/분석)
       step: 1,
-
-      // Step 1 카운트다운 상태
-      countdownRunning: false,
-      isTicketOpen: false,
+      nickname: '',
+      settings: {
+        mode: 'regular',       // 'regular' | 'cancel'
+        difficulty: 'normal',  // 'easy' | 'normal' | 'hell' | 'inferno'
+        countdownSec: 5,       // 3 | 5 | 10
+        qty: 1,                // 1 | 2
+        captchaEnabled: true
+      },
+      timers: {
+        clockRaf: null,
+        queueInterval: null,
+        holdInterval: null,
+        drainInterval: null,
+        cancelTimeout: null,
+        cancelExpireTimeouts: []
+      },
       openTargetPerf: 0,
+      isCountingDown: false,
+      isOpenReady: false,
       step1EnteredNext: false,
-      _lastPreClickToastAt: 0,
-      _lastBeepSec: 99,
 
-      // Step 2 회차 & 동의
-      selectedSessionId: null,
-      agreedTerms: false,
+      selectedSessionId: 's1',
+      agreedSessionPolicy: false,
 
-      // Step 3 대기열
       queueInitial: 0,
       queueCurrent: 0,
 
-      // Step 3.5 안심예매 보안문자
       captchaCode: '',
-      captchaConsecutiveWrong: 0,
+      captchaWrongStreak: 0,
 
-      // Step 4 좌석 선택
-      seatMode: 'direct',     // 'direct' | 'auto'
+      seatMode: 'direct',       // 'direct' | 'auto'
       activeZoneId: null,
-      zoneListFilter: 'ALL',  // 'ALL' | 'FLOOR' | '1F' | '2F'
+      zoneListFilter: 'ALL',
       selectedGradeForAuto: 'VIP',
       seatsByZone: {},
       selectedSeats: [],
@@ -745,18 +753,20 @@
       iseonjwaCount: 0,
       cancelDropCount: 0,
 
-      // Step 5 결제 & 쿠페이 / 앱카드 결제
+      paymentMethod: 'coupay',  // 'coupay' | 'card'
+      selectedCoupayCardId: 'hyundai',
+      coupayAuthMode: 'pin',    // 'pin' | 'bio'
+      selectedCardCompany: null,
+      cardInstallment: '0',
       agreedPaymentTerms: false,
-      agreeSubTerms: { refund: false, privacy: false, antiScalp: false },
-      paymentMethod: 'coupay',         // 'coupay' | 'card'
-      selectedCoupayCardId: 'hyundai', // 사전 등록 쿠페이 카드 ID
-      selectedCardCompany: '',         // 일반 신용/체크카드 선택 카드사
-      cardInstallment: '0',            // '0'(일시불) | '2' | '3'
-      coupayAuthMode: 'pin',           // 'pin'(6자리 랜덤 키패드) | 'bio'(원터치 생체인증)
+      agreeSubTerms: {
+        refund: false,
+        privacy: false,
+        antiScalp: false
+      },
       pinInput: '',
       isPayingLock: false,
 
-      // 정밀 구간별 타이밍 기록
       metrics: {
         reactionMs: null,
         step2Start: 0,
@@ -764,7 +774,7 @@
         queueInitial: null,
         queueDuration: 0,
         captchaStart: 0,
-        captchaDuration: null,
+        captchaDuration: 0,
         captchaUsed: false,
         captchaWrongAttempts: 0,
         step4Start: 0,
@@ -774,28 +784,17 @@
         totalActiveSec: 0,
         resultSuccess: false,
         failReason: ''
-      },
-
-      // 타이머 핸들 중앙 관리
-      timers: {
-        clockRaf: null,
-        queueInterval: null,
-        queueZeroTimeout: null,
-        holdInterval: null,
-        drainInterval: null,
-        cancelTimeout: null,
-        cancelExpireTimeouts: []
       }
     };
 
     /* =========================================================================
-       4. 유틸리티 & UI 헬퍼
+       4. 공통 유틸리티 & UI 헬퍼
        ========================================================================= */
     const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => document.querySelectorAll(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -803,448 +802,366 @@
         .replace(/'/g, '&#39;');
     }
 
-    function clearAllTimers() {
-      if (state.timers.clockRaf) cancelAnimationFrame(state.timers.clockRaf);
-      if (state.timers.queueInterval) clearInterval(state.timers.queueInterval);
-      if (state.timers.queueZeroTimeout) clearTimeout(state.timers.queueZeroTimeout);
-      if (state.timers.holdInterval) clearInterval(state.timers.holdInterval);
-      if (state.timers.drainInterval) clearInterval(state.timers.drainInterval);
-      if (state.timers.cancelTimeout) clearTimeout(state.timers.cancelTimeout);
-      state.timers.cancelExpireTimeouts.forEach((t) => clearTimeout(t));
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
-      state.timers = {
-        clockRaf: null,
-        queueInterval: null,
-        queueZeroTimeout: null,
-        holdInterval: null,
-        drainInterval: null,
-        cancelTimeout: null,
-        cancelExpireTimeouts: []
-      };
+    function pad2(n) {
+      return String(Math.floor(Math.max(0, n))).padStart(2, '0');
+    }
+
+    function pad3(n) {
+      return String(Math.floor(Math.max(0, n))).padStart(3, '0');
     }
 
     function formatMoney(num) {
-      return Number(num).toLocaleString('ko-KR') + '원';
-    }
-
-    function pad2(n) { return String(n).padStart(2, '0'); }
-    function pad3(n) { return String(n).padStart(3, '0'); }
-
-    function formatClockMs(dateObj) {
-      return `${pad2(dateObj.getHours())}:${pad2(dateObj.getMinutes())}:${pad2(dateObj.getSeconds())}.${pad3(dateObj.getMilliseconds())}`;
+      return `${Number(num || 0).toLocaleString('ko-KR')}원`;
     }
 
     function formatMinSec(sec) {
-      const m = Math.floor(Math.max(0, sec) / 60);
-      const s = Math.floor(Math.max(0, sec) % 60);
-      return `${pad2(m)}:${pad2(s)}`;
+      const safe = Math.max(0, Math.floor(sec));
+      return `${pad2(Math.floor(safe / 60))}:${pad2(safe % 60)}`;
     }
 
     function randInt(min, max) {
       return Math.floor(Math.random() * (max - min + 1)) + min;
     }
 
+    function clearAllTimers() {
+      if (state.timers.clockRaf) {
+        cancelAnimationFrame(state.timers.clockRaf);
+        state.timers.clockRaf = null;
+      }
+      if (state.timers.queueInterval) {
+        clearInterval(state.timers.queueInterval);
+        state.timers.queueInterval = null;
+      }
+      if (state.timers.holdInterval) {
+        clearInterval(state.timers.holdInterval);
+        state.timers.holdInterval = null;
+      }
+      if (state.timers.drainInterval) {
+        clearInterval(state.timers.drainInterval);
+        state.timers.drainInterval = null;
+      }
+      if (state.timers.cancelTimeout) {
+        clearTimeout(state.timers.cancelTimeout);
+        state.timers.cancelTimeout = null;
+      }
+      if (Array.isArray(state.timers.cancelExpireTimeouts)) {
+        state.timers.cancelExpireTimeouts.forEach((id) => clearTimeout(id));
+        state.timers.cancelExpireTimeouts = [];
+      }
+    }
+
+    function setHeader({ title, showBack = false, onBack = null, progressPct = 16, rightHtml = '' }) {
+      const titleEl = $('#appHeaderTitle');
+      const backBtn = $('#btnAppBack');
+      const fillEl = $('#stepProgressFill');
+      const rightEl = $('#appHeaderRight');
+
+      if (titleEl) titleEl.textContent = title || '쿠팡플레이 티켓';
+      if (backBtn) {
+        backBtn.classList.toggle('hidden', !showBack);
+        backBtn.onclick = showBack && typeof onBack === 'function' ? onBack : null;
+      }
+      if (fillEl) fillEl.style.width = `${Math.min(100, Math.max(0, progressPct))}%`;
+      if (rightEl) rightEl.innerHTML = rightHtml || '';
+    }
+
     function showToast(message, type = 'info') {
       const container = $('#toastContainer');
-      const colors = {
-        info: 'bg-[#1A2030]/95 border-[#323B54] text-white',
-        error: 'bg-red-950/95 border-red-500/70 text-red-100',
-        success: 'bg-emerald-950/95 border-emerald-500/70 text-emerald-100',
-        cancel: 'bg-sky-950/95 border-[#00A7F6] text-sky-100 shadow-sky-500/25'
-      };
-      const el = document.createElement('div');
-      el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-lg backdrop-blur-md transition-all duration-200 max-w-full text-center ${colors[type] || colors.info}`;
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(-8px)';
-      el.textContent = message;
-      container.appendChild(el);
+      if (!container) return;
 
-      requestAnimationFrame(() => {
-        el.style.opacity = '1';
-        el.style.transform = 'translateY(0)';
-      });
+      const styles = {
+        info: 'bg-[#182032]/95 border-[#2C3A57] text-gray-100',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+        error: 'bg-red-950/95 border-red-500/60 text-red-200',
+        cancel: 'bg-sky-950/95 border-[#00A7F6] text-sky-100 shadow-lg shadow-sky-500/25'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `px-3.5 py-2 rounded-xl border text-xs font-bold backdrop-blur-md shadow-xl transition-all duration-200 step-enter text-center ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      while (container.children.length > 2) {
+        container.removeChild(container.firstChild);
+      }
 
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(-6px)';
-        setTimeout(() => el.remove(), 220);
-      }, 2200);
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 2300);
     }
 
     function showModal({ icon = '⚠️', title, body, buttonText = '확인', onConfirm = null }) {
       const overlay = $('#modalOverlay');
       const box = $('#modalBox');
+      if (!overlay || !box) return;
+
       box.innerHTML = `
-        <div class="p-6 text-center">
-          <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-[#1E2436] flex items-center justify-center text-2xl">${icon}</div>
-          <h3 class="text-base font-bold text-white mb-2">${escapeHtml(title)}</h3>
+        <div class="p-6 text-center space-y-2.5">
+          <div class="text-3xl">${icon}</div>
+          <h3 class="text-base font-black text-white">${escapeHtml(title)}</h3>
           <p class="text-xs text-gray-300 leading-relaxed whitespace-pre-line">${escapeHtml(body)}</p>
         </div>
         <div class="px-5 pb-5">
-          <button id="modalConfirmBtn" class="btn-press w-full py-3 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-bold text-sm shadow-lg shadow-sky-500/25">
+          <button id="btnModalConfirm" class="btn-press w-full py-3 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-sm shadow-lg shadow-sky-500/25">
             ${escapeHtml(buttonText)}
           </button>
         </div>
       `;
+
       overlay.classList.remove('hidden');
-      $('#modalConfirmBtn').onclick = () => {
+      $('#btnModalConfirm').onclick = () => {
         SoundFX.click();
         overlay.classList.add('hidden');
-        if (onConfirm) onConfirm();
+        if (typeof onConfirm === 'function') onConfirm();
       };
     }
 
     /* =========================================================================
-       5. 닉네임 입력 모달 & LocalStorage 연동
+       5. 닉네임 & 설정 & 랭킹 기록 관리
        ========================================================================= */
     function loadSavedNickname() {
       try {
-        return (localStorage.getItem(STORAGE_KEY_NICKNAME) || '').trim().slice(0, 12);
+        return (localStorage.getItem(STORAGE_KEY_NICKNAME) || '').trim();
       } catch (e) {
         return '';
       }
     }
 
-    function saveNickname(nick) {
-      state.nickname = nick;
-      try {
-        localStorage.setItem(STORAGE_KEY_NICKNAME, nick);
-      } catch (e) {}
-      syncNicknameDisplays();
-    }
-
     function syncNicknameDisplays() {
-      const display = state.nickname ? `${state.nickname}님` : '게스트님';
-      const headerNick = $('#headerNicknameText');
-      if (headerNick) headerNick.textContent = display;
-
-      const mainNick = $('#mainScreenNicknameText');
-      if (mainNick) mainNick.textContent = display;
+      const label = `${state.nickname || '게스트'}님`;
+      const headerEl = $('#headerNicknameText');
+      if (headerEl) headerEl.textContent = label;
     }
 
-    function openNicknameModal(allowCancel = false) {
+    function openNicknameModal(canClose = true) {
       const overlay = $('#nicknameOverlay');
-      const input = $('#nicknameInput');
       const closeBtn = $('#btnCloseNicknameModal');
-      const hint = $('#nicknameSubHint');
-      const err = $('#nicknameErrorText');
-      const saved = state.nickname || loadSavedNickname();
+      const input = $('#nicknameInput');
+      const countEl = $('#nicknameCharCount');
+      const errEl = $('#nicknameErrorText');
+      if (!overlay || !input) return;
 
-      input.value = saved;
-      $('#nicknameCharCount').textContent = `${saved.length}/12`;
-      err.textContent = '';
+      if (closeBtn) closeBtn.classList.toggle('hidden', !canClose);
+      input.value = state.nickname || '';
+      if (countEl) countEl.textContent = `${input.value.length}/12`;
+      if (errEl) errEl.textContent = '';
 
-      if (saved && !allowCancel) {
-        hint.textContent = `저장된 닉네임 '${saved}'을(를) 불러왔습니다. 그대로 입장하거나 수정해 주세요.`;
-      } else {
-        hint.textContent = '입력한 닉네임은 대기열, 결제 정보, 완료 티켓, 랭킹 기록에 표시됩니다.';
-      }
-
-      closeBtn.classList.toggle('hidden', !allowCancel);
       overlay.classList.remove('hidden');
       setTimeout(() => {
         input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
-      }, 60);
-    }
-
-    function submitNickname() {
-      const input = $('#nicknameInput');
-      const err = $('#nicknameErrorText');
-      const wrap = $('#nicknameInputWrap');
-      const raw = input.value;
-      const trimmed = raw.trim();
-
-      if (!trimmed) {
-        SoundFX.error();
-        err.textContent = '공백만 입력할 수 없습니다. 1~12자의 닉네임을 입력해 주세요.';
-        wrap.classList.remove('animate-shake');
-        void wrap.offsetWidth;
-        wrap.classList.add('animate-shake');
-        input.focus();
-        return;
-      }
-
-      const finalNick = trimmed.slice(0, 12);
-      const isFirstEntry = !state.hasEnteredApp;
-      saveNickname(finalNick);
-      state.hasEnteredApp = true;
-      SoundFX.open();
-
-      $('#nicknameOverlay').classList.add('hidden');
-      if (isFirstEntry) {
-        showToast(`${finalNick}님, 환영합니다! 실전 연습을 시작해 보세요.`, 'success');
-      } else {
-        showToast(`닉네임이 '${finalNick}'(으)로 변경되었습니다.`, 'info');
-        if (state.step === 1) renderStep1();
-        else if (state.step === 2) enterStep2SessionSelect();
-        else if (state.step === 5) enterStep5Payment();
-      }
+        input.select();
+      }, 40);
     }
 
     function bindNicknameModalEvents() {
       const input = $('#nicknameInput');
+      const countEl = $('#nicknameCharCount');
+      const errEl = $('#nicknameErrorText');
+      const card = $('#nicknameCard');
+      const enterBtn = $('#btnEnterPractice');
+      const closeBtn = $('#btnCloseNicknameModal');
+
+      if (!input || !enterBtn) return;
+
       input.addEventListener('input', () => {
-        if (input.value.length > 12) input.value = input.value.slice(0, 12);
-        $('#nicknameCharCount').textContent = `${input.value.length}/12`;
-        if (input.value.trim()) $('#nicknameErrorText').textContent = '';
+        if (countEl) countEl.textContent = `${input.value.length}/12`;
+        if (errEl) errEl.textContent = '';
       });
 
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          submitNickname();
+          enterBtn.click();
         }
       });
 
-      $('#btnEnterPractice').onclick = submitNickname;
+      enterBtn.onclick = () => {
+        const val = input.value.trim();
+        if (!val) {
+          SoundFX.error();
+          if (errEl) errEl.textContent = '닉네임을 1자 이상 입력해 주세요.';
+          if (card) {
+            card.classList.remove('animate-shake');
+            void card.offsetWidth;
+            card.classList.add('animate-shake');
+          }
+          input.focus();
+          return;
+        }
 
-      $('#btnCloseNicknameModal').onclick = () => {
         SoundFX.click();
+        state.nickname = val.slice(0, 12);
+        try {
+          localStorage.setItem(STORAGE_KEY_NICKNAME, state.nickname);
+        } catch (e) {}
+
+        syncNicknameDisplays();
         $('#nicknameOverlay').classList.add('hidden');
-      };
+        showToast(`${state.nickname}님 환영합니다!`, 'success');
 
-      $('#btnHeaderChangeNick').onclick = () => {
-        SoundFX.click();
-        if (state.step > 1 && state.step < 6) {
-          showToast('연습 진행 중에도 닉네임을 변경할 수 있습니다.', 'info');
+        if (state.step === 2) {
+          enterStep2SessionSelect();
         }
-        openNicknameModal(state.hasEnteredApp);
-      };
-    }
-
-    /* =========================================================================
-       6. LocalStorage 기록 / 랭킹 보드 관리
-       ========================================================================= */
-    function loadRecords() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY_RECORDS);
-        return raw ? JSON.parse(raw) : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function saveRecord(record) {
-      try {
-        const list = loadRecords();
-        list.unshift(record);
-        localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(list.slice(0, 10)));
-        updateBestTimeBadge();
-      } catch (e) {}
-    }
-
-    function updateBestTimeBadge() {
-      const successes = loadRecords().filter((r) => r.success);
-      const badge = $('#bestTimeBadge');
-      if (successes.length === 0) {
-        badge.textContent = '';
-        return;
-      }
-      const best = successes.reduce((min, r) => (r.totalActiveSec < min.totalActiveSec ? r : min), successes[0]);
-      badge.textContent = `BEST ${best.totalActiveSec.toFixed(2)}s`;
-    }
-
-    function renderHistoryModal() {
-      const records = loadRecords();
-      const body = $('#historyBody');
-      if (records.length === 0) {
-        body.innerHTML = `
-          <div class="py-12 text-center text-gray-400">
-            <div class="text-3xl mb-2">🎟️</div>
-            <p class="text-sm font-semibold text-gray-300">아직 완료된 연습 기록이 없습니다.</p>
-            <p class="text-xs text-gray-500 mt-1">티켓팅을 완료하면 닉네임과 상세 기록이 저장됩니다.</p>
-          </div>
-        `;
-        return;
-      }
-
-      const successes = records.filter((r) => r.success);
-      const bestRecord = successes.length
-        ? successes.reduce((min, r) => (r.totalActiveSec < min.totalActiveSec ? r : min), successes[0])
-        : null;
-      const validReactions = records.filter((r) => typeof r.reactionMs === 'number');
-      const bestReact = validReactions.length ? Math.min(...validReactions.map((r) => r.reactionMs)) : null;
-
-      let html = `
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="p-3 rounded-xl bg-[#0D1017] border border-[#242B3D]">
-            <div class="text-[11px] text-gray-400">최고 완료 기록</div>
-            <div class="text-lg font-black text-[#00A7F6] tabular-nums mt-0.5">
-              ${bestRecord ? bestRecord.totalActiveSec.toFixed(2) + '초' : '-'}
-            </div>
-            <div class="text-[10px] text-gray-400 truncate mt-0.5">
-              ${bestRecord ? `👑 ${escapeHtml(bestRecord.nickname || '게스트')} (${bestRecord.rank})` : '성공 기록 없음'}
-            </div>
-          </div>
-          <div class="p-3 rounded-xl bg-[#0D1017] border border-[#242B3D]">
-            <div class="text-[11px] text-gray-400">최고 정각 반응속도</div>
-            <div class="text-lg font-black text-emerald-400 tabular-nums mt-0.5">
-              ${bestReact !== null ? bestReact + 'ms' : '-'}
-            </div>
-            <div class="text-[10px] text-gray-500 mt-0.5">정규 모드 기준</div>
-          </div>
-        </div>
-        <div class="space-y-2">
-      `;
-
-      const gradeColors = {
-        'S+': 'text-fuchsia-300 bg-fuchsia-500/15 border-fuchsia-500/40',
-        'S':  'text-[#00A7F6] bg-sky-500/15 border-sky-500/40',
-        'A':  'text-emerald-300 bg-emerald-500/15 border-emerald-500/40',
-        'B':  'text-amber-300 bg-amber-500/15 border-amber-500/40',
-        'C':  'text-gray-300 bg-gray-500/15 border-gray-500/40',
-        'FAIL': 'text-red-400 bg-red-500/15 border-red-500/40'
       };
 
-      records.forEach((r, idx) => {
-        const modeLabel = r.mode === 'cancel' ? '취켓팅' : '정규';
-        const diffLabel = DIFFICULTY_CFG[r.difficulty]?.label || r.difficulty;
-        const gCls = gradeColors[r.rank] || gradeColors['C'];
-        const nickSafe = escapeHtml(r.nickname || '게스트');
-        const queueText = typeof r.queueInitial === 'number'
-          ? `대기 ${r.queueInitial.toLocaleString()}번`
-          : '대기 -';
-
-        html += `
-          <div class="p-3 rounded-xl bg-[#0E1119] border border-[#22283A] flex items-center justify-between gap-2.5">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap">
-                <span class="text-[10px] font-mono text-gray-500">#${idx + 1}</span>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold border ${gCls}">${r.rank}</span>
-                <span class="text-xs font-extrabold text-white truncate max-w-[110px]">${nickSafe}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-[#1A2030] text-gray-300 font-semibold">${modeLabel}·${diffLabel}</span>
-              </div>
-              <div class="text-[11px] text-sky-300/90 mt-1 truncate">
-                ${r.success ? escapeHtml(r.seatSummary) : `실패: ${escapeHtml(r.failReason || '예매 실패')}`}
-              </div>
-              <div class="text-[10px] text-gray-500 mt-0.5 tabular-nums">
-                ${r.timestamp} · 반응 ${r.reactionMs !== null ? r.reactionMs + 'ms' : '-'} · ${queueText} · 보안 ${r.captchaUsed && typeof r.captchaDuration === 'number' ? r.captchaDuration.toFixed(2) + 's' : 'OFF'} · 이선좌 ${r.iseonjwaCount}회
-              </div>
-            </div>
-            <div class="text-right shrink-0">
-              <div class="text-sm font-black tabular-nums ${r.success ? 'text-white' : 'text-red-400'}">
-                ${r.success ? r.totalActiveSec.toFixed(2) + 's' : 'FAIL'}
-              </div>
-            </div>
-          </div>
-        `;
-      });
-
-      html += `</div>`;
-      body.innerHTML = html;
+      if (closeBtn) {
+        closeBtn.onclick = () => {
+          SoundFX.click();
+          $('#nicknameOverlay').classList.add('hidden');
+        };
+      }
     }
 
-    /* =========================================================================
-       7. 상단 설정 컨트롤 바 바인딩
-       ========================================================================= */
     function syncSettingsUI() {
       $$('.setting-btn').forEach((btn) => {
         const key = btn.dataset.setting;
         const val = btn.dataset.value;
-        const active = String(state.settings[key]) === val;
+        const active = String(state.settings[key]) === String(val);
         btn.classList.toggle('bg-[#0074E9]', active);
         btn.classList.toggle('text-white', active);
-        btn.classList.toggle('shadow-sm', active);
+        btn.classList.toggle('shadow', active);
         btn.classList.toggle('text-gray-400', !active);
-        btn.classList.toggle('hover:text-gray-200', !active);
+        btn.classList.toggle('hover:text-white', !active);
       });
-      $('#selectCountdown').value = String(state.settings.countdownSec);
-      $('#btnToggleSound').textContent = SoundFX.enabled ? '🔊' : '🔇';
+
+      const cdSel = $('#selectCountdown');
+      if (cdSel) cdSel.value = String(state.settings.countdownSec);
 
       const capBtn = $('#btnToggleCaptcha');
       const capLbl = $('#captchaToggleLabel');
       if (capBtn && capLbl) {
         const on = state.settings.captchaEnabled;
         capLbl.textContent = on ? 'ON' : 'OFF';
-        capBtn.classList.toggle('bg-[#00A7F6]/15', on);
-        capBtn.classList.toggle('border-[#00A7F6]/50', on);
-        capBtn.classList.toggle('text-[#38BDF8]', on);
-        capBtn.classList.toggle('bg-[#151922]', !on);
-        capBtn.classList.toggle('border-[#262D40]', !on);
-        capBtn.classList.toggle('text-gray-400', !on);
+        capBtn.className = `btn-press px-2.5 py-1 rounded-lg border font-bold transition flex items-center gap-1 ${
+          on
+            ? 'bg-[#00A7F6]/15 border-[#00A7F6]/45 text-[#38BDF8]'
+            : 'bg-[#151922] border-[#262D40] text-gray-500'
+        }`;
       }
+
+      const soundBtn = $('#btnToggleSound');
+      if (soundBtn) soundBtn.textContent = SoundFX.enabled ? '🔊' : '🔇';
     }
 
     function bindHeaderControls() {
-      $('#btnToggleMobileSettings').onclick = () => {
-        const panel = $('#settingsControls');
-        const arrow = $('#mobileSettingsArrow');
-        const isHidden = panel.classList.contains('hidden');
-        panel.classList.toggle('hidden', !isHidden);
-        panel.classList.toggle('flex', isHidden);
-        arrow.textContent = isHidden ? '▴' : '▾';
-      };
+      const mobileToggle = $('#btnToggleMobileSettings');
+      if (mobileToggle) {
+        mobileToggle.onclick = () => {
+          SoundFX.click();
+          const panel = $('#settingsControls');
+          const arrow = $('#mobileSettingsArrow');
+          if (panel) {
+            const isHidden = panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !isHidden);
+            panel.classList.toggle('flex', isHidden);
+            if (arrow) arrow.textContent = isHidden ? '▴' : '▾';
+          }
+        };
+      }
+
+      const nickBtn = $('#btnHeaderChangeNick');
+      if (nickBtn) {
+        nickBtn.onclick = () => {
+          SoundFX.click();
+          openNicknameModal(true);
+        };
+      }
 
       $$('.setting-btn').forEach((btn) => {
         btn.onclick = () => {
           SoundFX.click();
           const key = btn.dataset.setting;
-          let val = btn.dataset.value;
-          if (key === 'qty') val = Number(val);
-          state.settings[key] = val;
+          const rawVal = btn.dataset.value;
+          state.settings[key] = key === 'qty' ? Number(rawVal) : rawVal;
           syncSettingsUI();
-          showToast('설정이 적용되어 처음 화면으로 초기화되었습니다.', 'info');
           resetSimulation(false);
         };
       });
 
-      $('#selectCountdown').onchange = (e) => {
-        SoundFX.click();
-        state.settings.countdownSec = Number(e.target.value);
-        resetSimulation(false);
-      };
+      const cdSel = $('#selectCountdown');
+      if (cdSel) {
+        cdSel.onchange = (e) => {
+          SoundFX.click();
+          state.settings.countdownSec = Number(e.target.value) || 5;
+          resetSimulation(false);
+        };
+      }
 
-      $('#btnToggleCaptcha').onclick = () => {
-        SoundFX.click();
-        state.settings.captchaEnabled = !state.settings.captchaEnabled;
-        syncSettingsUI();
-        showToast(
-          state.settings.captchaEnabled
-            ? '🛡️ 안심예매 보안문자 단계가 켜졌습니다.'
-            : '안심예매 보안문자 단계가 꺼졌습니다.',
-          'info'
-        );
-      };
+      const capBtn = $('#btnToggleCaptcha');
+      if (capBtn) {
+        capBtn.onclick = () => {
+          SoundFX.click();
+          state.settings.captchaEnabled = !state.settings.captchaEnabled;
+          syncSettingsUI();
+          showToast(
+            state.settings.captchaEnabled
+              ? '🛡️ 대기열 통과 후 안심예매 보안문자가 표시됩니다.'
+              : '보안문자 단계를 건너뛰고 바로 좌석으로 이동합니다.',
+            'info'
+          );
+        };
+      }
 
-      $('#btnToggleSound').onclick = () => {
-        SoundFX.enabled = !SoundFX.enabled;
-        syncSettingsUI();
-        if (SoundFX.enabled) SoundFX.click();
-      };
+      const soundBtn = $('#btnToggleSound');
+      if (soundBtn) {
+        soundBtn.onclick = () => {
+          SoundFX.enabled = !SoundFX.enabled;
+          if (SoundFX.enabled) SoundFX.click();
+          syncSettingsUI();
+        };
+      }
 
-      $('#btnGlobalReset').onclick = () => {
-        SoundFX.click();
-        resetSimulation(false);
-      };
+      const globalResetBtn = $('#btnGlobalReset');
+      if (globalResetBtn) {
+        globalResetBtn.onclick = () => {
+          SoundFX.click();
+          resetSimulation(false);
+          showToast('처음 화면으로 초기화되었습니다.', 'info');
+        };
+      }
 
-      $('#btnOpenHistory').onclick = () => {
-        SoundFX.click();
-        renderHistoryModal();
-        $('#historyModal').classList.remove('hidden');
-      };
-      const closeHistory = () => {
-        SoundFX.click();
-        $('#historyModal').classList.add('hidden');
-      };
-      $('#btnCloseHistory').onclick = closeHistory;
-      $('#btnCloseHistory2').onclick = closeHistory;
-      $('#btnClearHistory').onclick = () => {
-        try { localStorage.removeItem(STORAGE_KEY_RECORDS); } catch (e) {}
-        SoundFX.click();
-        updateBestTimeBadge();
-        renderHistoryModal();
-        showToast('저장된 모든 기록을 삭제했습니다.', 'info');
-      };
+      const openHistBtn = $('#btnOpenHistory');
+      if (openHistBtn) {
+        openHistBtn.onclick = () => {
+          SoundFX.click();
+          renderHistoryModal();
+          $('#historyModal').classList.remove('hidden');
+        };
+      }
 
-      $('#btnCloseKeypad').onclick = () => {
-        SoundFX.click();
-        $('#keypadOverlay').classList.add('hidden');
-      };
+      ['#btnCloseHistory', '#btnCloseHistory2'].forEach((sel) => {
+        const el = $(sel);
+        if (el) {
+          el.onclick = () => {
+            SoundFX.click();
+            $('#historyModal').classList.add('hidden');
+          };
+        }
+      });
 
-      // Step 4 좌석 선택 중 F5 키보드 새로고침 가로채기
+      const clearHistBtn = $('#btnClearHistory');
+      if (clearHistBtn) {
+        clearHistBtn.onclick = () => {
+          SoundFX.click();
+          try {
+            localStorage.removeItem(STORAGE_KEY_RECORDS);
+          } catch (e) {}
+          updateBestTimeBadge();
+          renderHistoryModal();
+          showToast('저장된 연습 기록을 모두 삭제했습니다.', 'info');
+        };
+      }
+
+      const closeKeypadBtn = $('#btnCloseKeypad');
+      if (closeKeypadBtn) {
+        closeKeypadBtn.onclick = () => {
+          SoundFX.click();
+          $('#keypadOverlay').classList.add('hidden');
+        };
+      }
+
       window.addEventListener('keydown', (e) => {
         if (e.key === 'F5' && state.step === 4) {
           e.preventDefault();
@@ -1253,8 +1170,107 @@
       });
     }
 
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_RECORDS);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecord(record) {
+      const list = loadRecords();
+      list.unshift(record);
+      try {
+        localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(list.slice(0, 30)));
+      } catch (e) {}
+      updateBestTimeBadge();
+    }
+
+    function updateBestTimeBadge() {
+      const badge = $('#bestTimeBadge');
+      if (!badge) return;
+      const successes = loadRecords().filter((r) => r.success && typeof r.totalActiveSec === 'number');
+      if (successes.length === 0) {
+        badge.textContent = '';
+        return;
+      }
+      const best = Math.min(...successes.map((r) => r.totalActiveSec));
+      badge.textContent = `${best.toFixed(2)}s`;
+    }
+
+    function renderHistoryModal() {
+      const body = $('#historyBody');
+      if (!body) return;
+      const records = loadRecords();
+
+      if (records.length === 0) {
+        body.innerHTML = `
+          <div class="py-12 text-center space-y-2">
+            <div class="text-3xl">🎫</div>
+            <div class="text-sm font-bold text-gray-300">아직 저장된 티켓팅 기록이 없습니다</div>
+            <p class="text-xs text-gray-500">예매를 완료하면 최고 기록과 최근 10회 내역이 표시됩니다.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const successes = records.filter((r) => r.success && typeof r.totalActiveSec === 'number');
+      const bestRec = successes.length > 0
+        ? successes.reduce((a, b) => (a.totalActiveSec <= b.totalActiveSec ? a : b))
+        : null;
+
+      const recentTen = records.slice(0, 10);
+
+      body.innerHTML = `
+        ${bestRec ? `
+          <div class="p-3.5 rounded-2xl bg-gradient-to-r from-[#0074E9]/20 to-[#00A7F6]/15 border border-[#00A7F6]/45 flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-extrabold text-[#38BDF8]">👑 개인 최고 기록 (${escapeHtml(bestRec.nickname || '게스트')})</div>
+              <div class="text-xs text-gray-300 mt-0.5">${bestRec.mode === 'cancel' ? '취켓팅' : '정규'} · ${(DIFFICULTY_CFG[bestRec.difficulty] || DIFFICULTY_CFG.normal).label} · ${escapeHtml(bestRec.seatSummary || '')}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-lg font-black text-white font-mono tabular-nums">${bestRec.totalActiveSec.toFixed(2)}초</div>
+              <div class="text-[11px] font-extrabold text-emerald-400">${bestRec.rank} 등급</div>
+            </div>
+          </div>
+        ` : ''}
+
+        <div class="space-y-2">
+          <div class="text-[11px] font-bold text-gray-400 px-0.5">최근 연습 기록 (최대 10회)</div>
+          ${recentTen.map((r, idx) => {
+            const diffObj = DIFFICULTY_CFG[r.difficulty] || DIFFICULTY_CFG.normal;
+            return `
+              <div class="p-3 rounded-xl bg-[#11151E] border border-[#242B3D] flex items-center justify-between gap-2 text-xs">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-mono text-[10px] text-gray-500">#${idx + 1}</span>
+                    <span class="font-extrabold text-white truncate">${escapeHtml(r.nickname || '게스트')}</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold border ${diffObj.badgeClass}">${diffObj.label}</span>
+                    <span class="text-[10px] text-gray-500">${r.timestamp || ''}</span>
+                  </div>
+                  <div class="text-[11px] text-gray-400 mt-1 truncate">
+                    ${r.success ? escapeHtml(r.seatSummary || '예매 성공') : escapeHtml(r.failReason || '예매 실패')}
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  ${r.success
+                    ? `<div class="font-mono font-extrabold text-[#00A7F6] tabular-nums">${Number(r.totalActiveSec).toFixed(2)}초</div>
+                       <div class="text-[10px] font-bold text-emerald-400">${r.rank} 등급</div>`
+                    : `<div class="font-extrabold text-red-400">FAIL</div>`
+                  }
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
     /* =========================================================================
-       8. 시뮬레이션 초기화 & 공통 헤더 설정
+       6. STEP 1: 공연 상세 & 밀리초 서버 시계 오픈 카운트다운
        ========================================================================= */
     function resetSimulation(autoStartCountdown = false) {
       clearAllTimers();
@@ -1262,30 +1278,24 @@
       $('#keypadOverlay').classList.add('hidden');
 
       state.step = 1;
-      state.countdownRunning = false;
-      state.isTicketOpen = false;
+      state.isCountingDown = false;
+      state.isOpenReady = false;
       state.step1EnteredNext = false;
-      state._lastPreClickToastAt = 0;
-      state.selectedSessionId = null;
-      state.agreedTerms = false;
+      state.selectedSessionId = 's1';
+      state.agreedSessionPolicy = false;
       state.queueInitial = 0;
       state.queueCurrent = 0;
       state.captchaCode = '';
-      state.captchaConsecutiveWrong = 0;
-      state.selectedSeats = [];
+      state.captchaWrongStreak = 0;
+      state.seatMode = 'direct';
       state.activeZoneId = null;
       state.zoneListFilter = 'ALL';
-      state.seatMode = 'direct';
+      state.selectedSeats = [];
       state.holdRemainingSec = 480;
       state.iseonjwaCount = 0;
       state.cancelDropCount = 0;
       state.agreedPaymentTerms = false;
       state.agreeSubTerms = { refund: false, privacy: false, antiScalp: false };
-      state.paymentMethod = 'coupay';
-      state.selectedCoupayCardId = 'hyundai';
-      state.selectedCardCompany = '';
-      state.cardInstallment = '0';
-      state.coupayAuthMode = 'pin';
       state.pinInput = '';
       state.isPayingLock = false;
 
@@ -1296,7 +1306,7 @@
         queueInitial: null,
         queueDuration: 0,
         captchaStart: 0,
-        captchaDuration: null,
+        captchaDuration: 0,
         captchaUsed: false,
         captchaWrongAttempts: 0,
         step4Start: 0,
@@ -1308,373 +1318,305 @@
         failReason: ''
       };
 
-      renderStep1();
-      if (autoStartCountdown && state.settings.mode === 'regular') {
-        startStep1Countdown();
-      }
-    }
-
-    function setHeader({ title, showBack = false, onBack = null, rightHtml = '', progressPct = 16 }) {
-      $('#appHeaderTitle').textContent = title;
-      const backBtn = $('#btnAppBack');
-      backBtn.classList.toggle('hidden', !showBack);
-      backBtn.onclick = onBack;
-      $('#appHeaderRight').innerHTML = rightHtml;
-      $('#stepProgressFill').style.width = `${progressPct}%`;
-    }
-
-    /* =========================================================================
-       9. STEP 1: 공연 상세 및 오픈 대기 (밀리초 서버 시계 & 연타 안전 처리)
-       ========================================================================= */
-    function renderStep1() {
-      state.step = 1;
+      const isCancel = state.settings.mode === 'cancel';
       const diff = DIFFICULTY_CFG[state.settings.difficulty];
-      const isCancelMode = state.settings.mode === 'cancel';
-      const nickDisplay = escapeHtml(state.nickname ? `${state.nickname}님` : '게스트님');
 
       setHeader({
         title: '쿠팡플레이 티켓',
         showBack: false,
         progressPct: 16,
-        rightHtml: `
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${diff.badgeClass}">${diff.label}</span>
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#1A1F2E] text-gray-300 border border-[#2A3248]">${state.settings.qty}매</span>
-        `
+        rightHtml: `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${diff.badgeClass}">${diff.label}</span>`
       });
 
       const content = $('#appContent');
       content.scrollTop = 0;
       content.innerHTML = `
-        <div class="step-enter pb-6">
-          <!-- 대형 콘서트 포스터 히어로 배너 -->
-          <div class="relative w-full h-56 overflow-hidden bg-gradient-to-br from-[#0A1026] via-[#131D3D] to-[#0B0D12]">
-            <svg class="absolute inset-0 w-full h-full opacity-90" viewBox="0 0 430 224" preserveAspectRatio="xMidYMid slice">
-              <defs>
-                <radialGradient id="heroSpot1" cx="50%" cy="15%" r="70%">
-                  <stop offset="0%" stop-color="#00A7F6" stop-opacity="0.58"/>
-                  <stop offset="55%" stop-color="#4F46E5" stop-opacity="0.18"/>
-                  <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
-                </radialGradient>
-                <radialGradient id="heroSpot2" cx="85%" cy="75%" r="55%">
-                  <stop offset="0%" stop-color="#A855F7" stop-opacity="0.34"/>
-                  <stop offset="100%" stop-color="#0B0D12" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <rect width="430" height="224" fill="url(#heroSpot1)" />
-              <rect width="430" height="224" fill="url(#heroSpot2)" />
-              <polygon points="215,0 55,224 135,224" fill="#00A7F6" fill-opacity="0.09" />
-              <polygon points="215,0 295,224 375,224" fill="#A855F7" fill-opacity="0.09" />
-              <polygon points="215,0 165,224 265,224" fill="#FFFFFF" fill-opacity="0.06" />
-              <ellipse cx="215" cy="216" rx="180" ry="38" fill="none" stroke="#00A7F6" stroke-opacity="0.3" stroke-width="1.5" />
-            </svg>
+        <div class="p-4 space-y-3.5 step-enter pb-6">
+          <!-- 공연 포스터 히어로 카드 -->
+          <div class="relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#172136] via-[#111726] to-[#0B0E17] border border-[#28334D] p-4 shadow-xl">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <span class="px-2 py-0.5 rounded bg-[#0074E9] text-white text-[10px] font-extrabold tracking-wider">WOW 회원 선예매</span>
+              <span class="text-[11px] font-bold text-sky-300">${isCancel ? '⚡ 취켓팅 실전 연습' : '⏱️ 정규 티켓팅 연습'}</span>
+            </div>
+            <h2 class="text-lg font-black text-white tracking-tight leading-snug">${CONCERT_INFO.title}</h2>
+            <p class="text-[11px] text-sky-300/80 font-semibold mt-0.5">${CONCERT_INFO.subtitle}</p>
 
-            <div class="relative z-10 h-full p-5 flex flex-col justify-between">
-              <div class="flex items-center justify-between gap-2">
-                <span class="px-2.5 py-1 rounded-full bg-[#0074E9]/90 text-white text-[11px] font-extrabold tracking-wide shadow-lg">
-                  WOW 회원 단독 예매
-                </span>
-                <span class="px-2.5 py-1 rounded-full bg-black/50 backdrop-blur border border-white/15 text-[11px] font-bold text-sky-300">
-                  ${isCancelMode ? '⚡ 취켓팅 실전 모드' : '🎯 정규 티켓팅 모드'}
-                </span>
+            <div class="mt-3.5 pt-3 border-t border-white/10 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-gray-400">공연 일시</span>
+                <span class="text-white font-bold">${CONCERT_INFO.dateRange}</span>
               </div>
-
-              <div>
-                <p class="text-[11px] font-bold tracking-[0.18em] text-[#00A7F6] uppercase mb-1">${CONCERT_INFO.subtitle}</p>
-                <h2 class="text-2xl font-black text-white tracking-tight leading-tight drop-shadow">${CONCERT_INFO.title}</h2>
-                <p class="text-xs text-gray-200 mt-1.5 font-medium">📍 ${CONCERT_INFO.venue}</p>
+              <div class="flex items-center justify-between">
+                <span class="text-gray-400">공연 장소</span>
+                <span class="text-white font-bold">${CONCERT_INFO.venue}</span>
+              </div>
+              <div class="flex items-center justify-between">
+                <span class="text-gray-400">관람 시간</span>
+                <span class="text-gray-300 font-medium">${CONCERT_INFO.runningTime}</span>
               </div>
             </div>
-            <div class="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[#0B0D12] to-transparent"></div>
           </div>
 
-          <div class="px-4 -mt-1 space-y-3.5">
-            <!-- 메인 화면 내 닉네임 인사 & 변경 배지 -->
-            <div class="px-3.5 py-2.5 rounded-2xl bg-[#151922] border border-[#252B3B] flex items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-7 h-7 rounded-full bg-[#00A7F6]/15 border border-[#00A7F6]/35 flex items-center justify-center text-xs">👤</span>
+          <!-- 서버 시계 & 오픈 카운트다운 카드 -->
+          ${isCancel ? `
+            <div class="p-4 rounded-2xl bg-[#151922] border border-[#00A7F6]/40 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-[#38BDF8]">⚡ 취켓팅(취소표 잡기) 모드</span>
+                <span class="text-[11px] font-bold text-gray-400">${state.settings.qty}매 · ${diff.label}</span>
+              </div>
+              <p class="text-xs text-gray-300 leading-relaxed">
+                전석 매진 상태에서 입장한 뒤 <strong class="text-white">1~3초마다 랜덤 구역에 반짝이며 풀리는 취소표</strong>를 빠르게 클릭해 결제까지 완료하세요!
+              </p>
+            </div>
+          ` : `
+            <div class="p-4 rounded-2xl bg-[#12161F] border border-[#252B3B] space-y-3.5 shadow-lg">
+              <!-- 상단: 실시간 쿠팡플레이 서버 시간 -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-gray-300 flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                    쿠팡플레이 서버 시간
+                  </span>
+                  <span class="text-[11px] font-medium text-gray-400">밀리초 정밀 동기화</span>
+                </div>
+                <div id="serverClockText" class="text-[30px] sm:text-[32px] font-black font-mono tabular-nums tracking-wider text-white leading-tight">
+                  00:00:00.000
+                </div>
+              </div>
+
+              <!-- 하단: 티켓 오픈까지 남은 시간 & 상태 배지 -->
+              <div class="pt-3 border-t border-[#222838] flex items-end justify-between gap-2">
                 <div class="min-w-0">
-                  <div class="text-[10px] text-gray-400">현재 연습 도전자</div>
-                  <div id="mainScreenNicknameText" class="text-xs font-extrabold text-white truncate">${nickDisplay}</div>
-                </div>
-              </div>
-              <button id="btnMainChangeNick" class="btn-press shrink-0 px-2.5 py-1.5 rounded-lg bg-[#1E2434] hover:bg-[#283046] border border-[#303850] text-[11px] font-bold text-[#00A7F6] transition">
-                닉네임 변경
-              </button>
-            </div>
-
-            <!-- 실시간 밀리초 서버 시계 & 오픈 카운트다운 카드 -->
-            <div class="p-4 rounded-2xl bg-[#151922] border border-[#262D40] shadow-lg">
-              <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-semibold text-gray-400 flex items-center gap-1.5">
-                  <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                  쿠팡플레이 서버 시간
-                </span>
-                <span class="text-[11px] font-semibold text-gray-500">
-                  밀리초 정밀 동기화
-                </span>
-              </div>
-
-              <div id="serverClockDisplay" class="text-2xl font-black font-mono tabular-nums text-white tracking-tight">
-                00:00:00.000
-              </div>
-
-              <div class="mt-3 pt-3 border-t border-[#242A3B] flex items-center justify-between gap-2">
-                <div>
-                  <div class="text-[11px] text-gray-400">${isCancelMode ? '취소표 모니터링 바로 입장' : '티켓 오픈까지 남은 시간'}</div>
-                  <div id="countdownDisplay" class="text-xl font-black font-mono tabular-nums text-[#00A7F6] mt-0.5">
-                    ${isCancelMode ? '즉시 입장 가능' : `00:${pad2(state.settings.countdownSec)}.000`}
+                  <div class="text-xs text-gray-400 font-medium mb-1">티켓 오픈까지 남은 시간</div>
+                  <div id="openCountdownText" class="text-[22px] sm:text-[24px] font-black font-mono tabular-nums tracking-wide text-[#00A7F6] leading-none">
+                    00:${pad2(state.settings.countdownSec)}.000
                   </div>
                 </div>
-                <div id="countdownActionSlot">
-                  ${isCancelMode ? '' : `
-                    <button id="btnStartCountdown" class="btn-press px-3.5 py-2 rounded-xl bg-[#00A7F6]/15 hover:bg-[#00A7F6]/25 border border-[#00A7F6]/45 text-[#00A7F6] text-xs font-extrabold transition">
-                      ▶ ${state.settings.countdownSec}초 카운트 시작
-                    </button>
-                  `}
+                <span id="openStatusBadge" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide border bg-[#1A202E] border-[#2B344A] text-gray-400">
+                  대기 중
+                </span>
+              </div>
+            </div>
+          `}
+
+          <!-- 좌석 등급 및 티켓 가격 안내 -->
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
+            <div class="text-xs font-bold text-white">좌석 등급 및 가격 안내</div>
+            <div class="space-y-1.5 text-xs">
+              ${Object.values(CONCERT_INFO.grades).map((g) => `
+                <div class="flex items-center justify-between py-1 border-b border-[#202636] last:border-b-0">
+                  <span class="flex items-center gap-2 text-gray-200 font-semibold">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background:${g.color}"></span>
+                    ${g.name}
+                  </span>
+                  <span class="font-bold text-white tabular-nums">${formatMoney(g.price)}</span>
                 </div>
-              </div>
-            </div>
-
-            <!-- 모드 안내 배너 -->
-            <div class="p-3.5 rounded-2xl bg-[#121620] border border-[#212738] text-xs text-gray-300 leading-relaxed">
-              ${isCancelMode
-                ? `<div class="font-bold text-sky-300 mb-1">⚡ 취켓팅(취소표 잡기) 실전 모드</div>
-                   전석 매진 상태에서 1~3초마다 랜덤 구역에 취소표가 깜빡이며 출현합니다. 대기열 없이 바로 좌석 선택 화면으로 진입해 <strong class="text-white">빛나는 취소표</strong>를 빠르게 낚아채세요!`
-                : `<div class="font-bold text-sky-300 mb-1">🎯 정규 티켓팅 실전 팁</div>
-                   카운트다운 중 예매 버튼을 미리 누르거나 연타해도 초기화되지 않습니다. 정각(<span class="font-mono text-[#00A7F6]">00:00.000</span>)에 버튼이 파란색으로 활성화되는 순간 클릭하세요!`
-              }
-            </div>
-
-            <!-- 공연 일정 및 좌석 가격표 -->
-            <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
-              <h3 class="text-sm font-bold text-white">공연 일정 및 좌석 등급 안내</h3>
-              <div class="space-y-1.5 text-xs">
-                <div class="flex justify-between"><span class="text-gray-400">공연 장소</span><span class="text-white font-bold">${CONCERT_INFO.venue}</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">공연 기간</span><span class="text-gray-200 font-semibold">${CONCERT_INFO.dateRange}</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">1회차 (금)</span><span class="text-gray-300">2027년 2월 19일(금) 19:30</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">2회차 (토)</span><span class="text-gray-300">2027년 2월 20일(토) 18:00</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">3회차 (일)</span><span class="text-gray-300">2027년 2월 21일(일) 17:00</span></div>
-                <div class="flex justify-between"><span class="text-gray-400">예매 매수</span><span class="text-sky-300 font-semibold">1인 ${state.settings.qty}매 (연습 설정)</span></div>
-              </div>
-
-              <div class="pt-2.5 border-t border-[#242A3B] space-y-1.5">
-                ${Object.values(CONCERT_INFO.grades).map((g) => `
-                  <div class="flex items-center justify-between text-xs">
-                    <div class="flex items-center gap-2">
-                      <span class="w-2.5 h-2.5 rounded-sm" style="background:${g.color}"></span>
-                      <span class="text-gray-200 font-medium">${g.name}</span>
-                    </div>
-                    <span class="font-bold text-white tabular-nums">${formatMoney(g.price)}</span>
-                  </div>
-                `).join('')}
-              </div>
+              `).join('')}
             </div>
           </div>
         </div>
       `;
 
-      $('#btnMainChangeNick').onclick = () => {
-        SoundFX.click();
-        openNicknameModal(true);
-      };
-
-      const startBtn = $('#btnStartCountdown');
-      if (startBtn) {
-        startBtn.onclick = () => {
-          SoundFX.click();
-          startStep1Countdown();
-        };
-      }
-
-      renderStep1Footer();
-      startServerClockLoop();
-    }
-
-    function renderStep1Footer() {
       const footer = $('#appFooter');
-      const isCancelMode = state.settings.mode === 'cancel';
-
-      if (isCancelMode) {
+      if (isCancel) {
         footer.innerHTML = `
-          <button id="btnStep1Main" class="open-action-btn btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] hover:brightness-110 text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/30 transition">
-            ⚡ 취켓팅 좌석맵 바로 입장하기
+          <button id="btnStartCancelMode" class="btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/30">
+            ⚡ 취켓팅 연습 시작하기
           </button>
         `;
-        $('#btnStep1Main').onclick = () => {
-          if (state.step1EnteredNext) return;
-          state.step1EnteredNext = true;
+        $('#btnStartCancelMode').onclick = () => {
           SoundFX.open();
-          clearAllTimers();
-          state.selectedSessionId = CONCERT_INFO.sessions[1].id;
-          state.metrics.reactionMs = null;
-          state.metrics.step2Duration = 0;
-          state.metrics.queueInitial = null;
-          state.metrics.queueDuration = 0;
           if (state.settings.captchaEnabled) {
-            enterStepCaptcha();
+            enterStep3Captcha();
           } else {
-            state.metrics.captchaUsed = false;
-            state.metrics.captchaDuration = null;
-            state.metrics.captchaWrongAttempts = 0;
             enterStep4SeatSelection();
           }
         };
         return;
       }
 
-      if (!state.countdownRunning && !state.isTicketOpen) {
-        footer.innerHTML = `
-          <button id="btnStep1Main" class="open-action-btn btn-press w-full py-3.5 rounded-xl bg-[#0074E9] hover:bg-[#0088FF] text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/20 transition">
-            티켓 오픈 카운트다운 시작 (${state.settings.countdownSec}초)
-          </button>
-        `;
-        $('#btnStep1Main').onclick = () => {
+      footer.innerHTML = `
+        <button id="btnOpenTicket" type="button" class="open-action-btn btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition-colors bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/30">
+          티켓 오픈 카운트다운 시작 (${state.settings.countdownSec}초)
+        </button>
+      `;
+
+      const openBtn = $('#btnOpenTicket');
+      openBtn.addEventListener('click', () => {
+        if (!state.isCountingDown && !state.isOpenReady) {
           SoundFX.click();
           startStep1Countdown();
-        };
-        return;
-      }
-
-      footer.innerHTML = `
-        <button id="btnStep1Main" type="button" class="open-action-btn w-full py-3.5 rounded-xl font-bold text-[15px] transition"></button>
-      `;
-      const btn = $('#btnStep1Main');
-      btn.oncontextmenu = (e) => e.preventDefault();
-      updateStep1MainButtonVisual();
-
-      btn.onclick = () => {
-        if (state.step !== 1) return;
-        const now = performance.now();
-
-        if (!state.isTicketOpen && state.countdownRunning && now >= state.openTargetPerf) {
-          state.isTicketOpen = true;
-          state.countdownRunning = false;
-          updateStep1MainButtonVisual();
-        }
-
-        if (!state.isTicketOpen) {
-          if (now - state._lastPreClickToastAt > 900) {
-            state._lastPreClickToastAt = now;
-            showToast('⏳ 오픈 대기 중입니다. 0초가 되면 바로 활성화됩니다.', 'info');
-          }
           return;
         }
-
+        if (!state.isOpenReady) {
+          // 0초 전에 누르거나 연타해도 카운트다운이 절대 초기화되지 않고 유지됨
+          showToast('아직 오픈 전입니다! 정각 00:00.000 OPEN!에 클릭하세요.', 'info');
+          return;
+        }
         if (state.step1EnteredNext) return;
         state.step1EnteredNext = true;
 
-        const reactionMs = Math.max(1, Math.round(now - state.openTargetPerf));
-        state.metrics.reactionMs = reactionMs;
+        const now = performance.now();
+        state.metrics.reactionMs = Math.max(1, Math.round(now - state.openTargetPerf));
         SoundFX.click();
         clearAllTimers();
-        showToast(`⚡ 정각 반응속도: ${reactionMs}ms`, reactionMs <= 250 ? 'success' : 'info');
         enterStep2SessionSelect();
-      };
+      });
+
+      setStep1IdleDisplay();
+      startStep1ClockLoop();
+
+      const nickOverlay = $('#nicknameOverlay');
+      const isNickModalOpen = nickOverlay && !nickOverlay.classList.contains('hidden');
+      if (autoStartCountdown && !isNickModalOpen) {
+        startStep1Countdown();
+      }
     }
 
-    function updateStep1MainButtonVisual() {
-      const btn = $('#btnStep1Main');
-      if (!btn) return;
+    function formatCountdownMMSSmmm(ms) {
+      const clamped = Math.max(0, ms);
+      const mm = Math.floor(clamped / 60000);
+      const ss = Math.floor((clamped % 60000) / 1000);
+      const mmm = Math.floor(clamped % 1000);
+      return `${pad2(mm)}:${pad2(ss)}.${pad3(mmm)}`;
+    }
 
-      if (state.isTicketOpen) {
-        btn.className = 'open-action-btn btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-[16px] shadow-xl shadow-sky-500/40 ring-2 ring-sky-300/60 transition cursor-pointer';
-        btn.textContent = '티켓 예매하기';
-      } else {
-        btn.className = 'open-action-btn w-full py-3.5 rounded-xl bg-[#1E2332] border border-[#2F374F] text-gray-400 font-bold text-[15px] cursor-pointer transition';
-        btn.textContent = '티켓 오픈 대기중...';
+    function setStep1IdleDisplay() {
+      const sec = Number(state.settings.countdownSec) || 5;
+      const cdEl = $('#openCountdownText');
+      const badgeEl = $('#openStatusBadge');
+
+      if (cdEl) {
+        cdEl.textContent = formatCountdownMMSSmmm(sec * 1000);
+        cdEl.className = 'text-[22px] sm:text-[24px] font-black font-mono tabular-nums tracking-wide text-[#00A7F6] leading-none';
       }
+      if (badgeEl) {
+        badgeEl.textContent = '대기 중';
+        badgeEl.className = 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide border bg-[#1A202E] border-[#2B344A] text-gray-400';
+      }
+      updateStep1OpenBtnVisual();
     }
 
     function startStep1Countdown() {
-      state.countdownRunning = true;
-      state.isTicketOpen = false;
+      const sec = Number(state.settings.countdownSec) || 5;
+      state.openTargetPerf = performance.now() + sec * 1000;
+      state.isCountingDown = true;
+      state.isOpenReady = false;
       state.step1EnteredNext = false;
-      state._lastPreClickToastAt = 0;
-      state.openTargetPerf = performance.now() + state.settings.countdownSec * 1000;
-      state._lastBeepSec = state.settings.countdownSec + 1;
+      state.lastCountdownWholeSec = sec;
 
-      const cdEl = $('#countdownDisplay');
-      if (cdEl) {
-        cdEl.classList.remove('text-emerald-400', 'text-amber-400');
-        cdEl.classList.add('text-[#00A7F6]');
+      const badgeEl = $('#openStatusBadge');
+      if (badgeEl) {
+        badgeEl.textContent = '오픈 대기';
+        badgeEl.className = 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide border bg-[#00A7F6]/12 border-[#00A7F6]/40 text-[#38BDF8]';
       }
 
-      const slot = $('#countdownActionSlot');
-      if (slot) {
-        slot.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/35 text-amber-300 text-xs font-bold animate-pulse">오픈 대기중</span>`;
+      updateStep1OpenBtnVisual();
+      if (!state.timers.clockRaf) {
+        startStep1ClockLoop();
       }
-      renderStep1Footer();
     }
 
-    function startServerClockLoop() {
-      if (state.timers.clockRaf) cancelAnimationFrame(state.timers.clockRaf);
+    function startStep1ClockLoop() {
+      if (state.timers.clockRaf) {
+        cancelAnimationFrame(state.timers.clockRaf);
+        state.timers.clockRaf = null;
+      }
 
       const loop = () => {
-        if (state.step !== 1) return;
+        if (state.step !== 1 || state.settings.mode !== 'regular') return;
 
-        const clockEl = $('#serverClockDisplay');
-        if (clockEl) clockEl.textContent = formatClockMs(new Date());
+        // 실시간 현재 서버 시계 (HH:MM:SS.mmm)
+        const d = new Date();
+        const clockEl = $('#serverClockText');
+        if (clockEl) {
+          clockEl.textContent = `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${pad3(d.getMilliseconds())}`;
+        }
 
-        if (state.countdownRunning && !state.isTicketOpen) {
-          const remainMs = state.openTargetPerf - performance.now();
-          const cdEl = $('#countdownDisplay');
+        if (state.isCountingDown && !state.isOpenReady) {
+          const diffMs = state.openTargetPerf - performance.now();
+          const cdEl = $('#openCountdownText');
+          const badgeEl = $('#openStatusBadge');
+          const btn = $('#btnOpenTicket');
 
-          if (remainMs <= 0) {
-            state.isTicketOpen = true;
-            state.countdownRunning = false;
-            if (cdEl) {
-              cdEl.textContent = '00:00.000 OPEN!';
-              cdEl.classList.remove('text-[#00A7F6]', 'text-amber-400');
-              cdEl.classList.add('text-emerald-400');
-            }
-            const slot = $('#countdownActionSlot');
-            if (slot) {
-              slot.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">NOW OPEN</span>`;
-            }
-            SoundFX.open();
-            updateStep1MainButtonVisual();
-          } else {
-            const sec = Math.floor(remainMs / 1000);
-            const ms = Math.floor(remainMs % 1000);
-            if (cdEl) {
-              cdEl.textContent = `00:${pad2(sec)}.${pad3(ms)}`;
-              if (remainMs <= 3000) {
-                cdEl.classList.remove('text-[#00A7F6]');
-                cdEl.classList.add('text-amber-400');
-              }
-            }
-            if (sec < 3 && sec !== state._lastBeepSec) {
-              state._lastBeepSec = sec;
+          if (diffMs > 0) {
+            const remainSec = diffMs / 1000;
+            const whole = Math.ceil(remainSec);
+            if (whole < state.lastCountdownWholeSec && whole <= 3 && whole >= 1) {
               SoundFX.tick();
             }
+            state.lastCountdownWholeSec = whole;
+
+            if (cdEl) {
+              cdEl.textContent = formatCountdownMMSSmmm(diffMs);
+              cdEl.className = `text-[22px] sm:text-[24px] font-black font-mono tabular-nums tracking-wide leading-none ${
+                remainSec <= 3 ? 'text-amber-400' : 'text-[#00A7F6]'
+              }`;
+            }
+            if (badgeEl && remainSec <= 3) {
+              badgeEl.textContent = '오픈 임박';
+              badgeEl.className = 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide border bg-amber-500/15 border-amber-500/45 text-amber-300';
+            }
+            if (btn) {
+              btn.textContent = `티켓 오픈 대기 중 (${remainSec.toFixed(1)}초)`;
+            }
+          } else {
+            state.isCountingDown = false;
+            state.isOpenReady = true;
+            SoundFX.open();
+
+            if (cdEl) {
+              cdEl.textContent = '00:00.000 OPEN!';
+              cdEl.className = 'text-[22px] sm:text-[24px] font-black font-mono tabular-nums tracking-wide text-emerald-400 leading-none';
+            }
+            if (badgeEl) {
+              badgeEl.textContent = 'NOW OPEN';
+              badgeEl.className = 'shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold tracking-wide border bg-emerald-500/15 border-emerald-500/45 text-emerald-400';
+            }
+            updateStep1OpenBtnVisual();
           }
         }
 
         state.timers.clockRaf = requestAnimationFrame(loop);
       };
+
       state.timers.clockRaf = requestAnimationFrame(loop);
     }
 
+    function updateStep1OpenBtnVisual() {
+      const btn = $('#btnOpenTicket');
+      if (!btn) return;
+      if (state.isOpenReady) {
+        btn.textContent = '예매하기 (OPEN!)';
+        btn.className = 'open-action-btn btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition-colors bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/35';
+      } else if (state.isCountingDown) {
+        btn.textContent = `티켓 오픈 대기 중 (${state.settings.countdownSec}.0초)`;
+        btn.className = 'open-action-btn btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition-colors bg-[#1E2434] text-gray-400 border border-[#2D364D]';
+      } else {
+        btn.textContent = `티켓 오픈 카운트다운 시작 (${state.settings.countdownSec}초)`;
+        btn.className = 'open-action-btn btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition-colors bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/30';
+      }
+    }
+
     /* =========================================================================
-       10. STEP 2: 회차 선택 및 예매 유의사항 동의 (닉네임 연동)
+       7. STEP 2: 공연 회차 선택 & 예매자 본인 확인
        ========================================================================= */
     function enterStep2SessionSelect() {
       state.step = 2;
-      if (!state.metrics.step2Start) {
-        state.metrics.step2Start = performance.now();
-      }
-
+      state.metrics.step2Start = performance.now();
       const nickSafe = escapeHtml(state.nickname || '게스트');
-      const reactBadge = state.metrics.reactionMs !== null
-        ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#00A7F6]/15 text-[#00A7F6] border border-[#00A7F6]/35 font-mono tabular-nums">${state.metrics.reactionMs}ms</span>`
-        : '';
 
       setHeader({
-        title: '회차 선택 및 동의',
+        title: '날짜 및 회차 선택',
         showBack: true,
-        onBack: () => { SoundFX.click(); resetSimulation(false); },
-        progressPct: 33,
-        rightHtml: reactBadge
+        onBack: () => {
+          SoundFX.click();
+          resetSimulation(false);
+        },
+        progressPct: 32,
+        rightHtml: state.metrics.reactionMs !== null
+          ? `<span class="text-[11px] font-mono font-bold text-[#00A7F6]">반응 ${state.metrics.reactionMs}ms</span>`
+          : ''
       });
 
       const content = $('#appContent');
@@ -1682,96 +1624,81 @@
       content.innerHTML = `
         <div class="p-4 space-y-4 step-enter pb-6">
           <div class="p-3.5 rounded-2xl bg-[#151922] border border-[#252B3B]">
-            <div class="text-[11px] font-bold text-[#00A7F6]">${CONCERT_INFO.subtitle}</div>
-            <div class="text-sm font-extrabold text-white mt-0.5">${CONCERT_INFO.title}</div>
-            <div class="text-xs text-gray-400 mt-1">📍 ${CONCERT_INFO.venue} · ${CONCERT_INFO.dateRange}</div>
+            <div class="text-xs font-extrabold text-white">${CONCERT_INFO.title}</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">📍 ${CONCERT_INFO.venue}</div>
           </div>
 
           <div class="space-y-2">
-            <div class="flex items-center justify-between px-1">
-              <h2 class="text-sm font-bold text-white">관람 회차를 선택해 주세요</h2>
-              <span class="text-[11px] font-semibold text-sky-300">1인 ${state.settings.qty}매 선택</span>
-            </div>
-
-            <div class="space-y-2">
-              ${CONCERT_INFO.sessions.map((s) => {
-                const isSelected = state.selectedSessionId === s.id;
-                return `
-                  <button data-session-id="${s.id}" type="button" class="session-btn btn-press w-full p-4 rounded-2xl border-2 text-left flex items-center justify-between transition ${
-                    isSelected
-                      ? 'bg-[#00A7F6]/12 border-[#00A7F6] shadow-lg shadow-sky-500/15'
-                      : 'bg-[#151922] border-[#252B3B] hover:border-[#37425C]'
-                  }">
-                    <div>
-                      <div class="flex items-center gap-2">
-                        <span class="text-sm font-extrabold text-white">${s.dateLabel}</span>
-                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isSelected ? 'bg-[#00A7F6] text-white' : 'bg-[#202638] text-gray-300'}">${s.dayTag}</span>
-                      </div>
-                      <div class="text-xs text-gray-400 mt-1">공연 시작 <strong class="text-sky-300 font-mono">${s.timeLabel}</strong> · ${CONCERT_INFO.venue}</div>
-                    </div>
-                    <div class="session-radio w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                      isSelected ? 'border-[#00A7F6] bg-[#00A7F6]' : 'border-gray-500'
-                    }">
-                      ${isSelected ? '<span class="w-2 h-2 rounded-full bg-white"></span>' : ''}
-                    </div>
-                  </button>
-                `;
-              }).join('')}
-            </div>
+            <div class="text-xs font-bold text-gray-300">관람 회차를 선택하세요</div>
+            ${CONCERT_INFO.sessions.map((s) => {
+              const selected = state.selectedSessionId === s.id;
+              return `
+                <button data-session-id="${s.id}" type="button" class="session-card btn-press w-full p-4 rounded-2xl border-2 text-left flex items-center justify-between transition ${
+                  selected
+                    ? 'bg-[#00A7F6]/12 border-[#00A7F6]'
+                    : 'bg-[#151922] border-[#252B3B] hover:border-[#343E57]'
+                }">
+                  <div>
+                    <div class="text-sm font-extrabold text-white">${s.dateLabel}</div>
+                    <div class="text-xs text-sky-300 font-bold mt-0.5">${s.timeLabel} 공연</div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-[#1C2232] border border-[#2C354D] text-[11px] font-bold text-gray-200">
+                    ${s.dayTag}
+                  </span>
+                </button>
+              `;
+            }).join('')}
           </div>
 
-          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="text-xs font-extrabold text-white">예매자 본인 확인 및 유의사항</h3>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-[#0074E9]/20 text-[#38BDF8] font-bold">WOW 회원</span>
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-gray-400">WOW 멤버십 예매자</span>
+              <span class="font-extrabold text-white">${nickSafe}님 · ${state.settings.qty}매</span>
             </div>
-            <ul class="text-[11px] text-gray-400 space-y-1 list-disc list-inside leading-relaxed">
-              <li>본 공연은 <strong class="text-gray-200">${nickSafe}</strong>님 본인 명의 모바일 티켓으로 발급됩니다.</li>
-              <li>매크로 등 부정한 방법을 통한 예매 적발 시 사전 통보 없이 취소될 수 있습니다.</li>
-              <li>좌석 선택 진입 후 <strong class="text-gray-200">8분 이내</strong> 결제를 완료해야 선점이 유지됩니다.</li>
-            </ul>
-
-            <label class="flex items-center gap-3 p-3.5 rounded-xl bg-[#0E1119] border border-[#2A3248] hover:border-[#00A7F6]/60 cursor-pointer transition">
-              <input type="checkbox" id="chkStep2Agree" ${state.agreedTerms ? 'checked' : ''} class="w-5 h-5 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
-              <span class="text-xs font-bold text-white leading-snug">
-                [필수] ${nickSafe}님 본인 예매 확인 및 예매 유의사항에 모두 동의합니다.
+            <label class="flex items-start gap-2.5 pt-2.5 border-t border-[#22283A] cursor-pointer text-xs">
+              <input type="checkbox" id="chkSessionAgree" ${state.agreedSessionPolicy ? 'checked' : ''} class="mt-0.5 w-4 h-4 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
+              <span class="text-gray-300 leading-relaxed">
+                [필수] <strong class="text-white">${nickSafe}</strong> 본인 명의 관람 및 부정 예매 방지 정책에 동의합니다.
               </span>
             </label>
           </div>
         </div>
       `;
 
-      $$('.session-btn').forEach((btn) => {
-        btn.onclick = () => {
+      $$('.session-card').forEach((card) => {
+        card.onclick = () => {
           SoundFX.click();
-          state.selectedSessionId = btn.dataset.sessionId;
+          state.selectedSessionId = card.dataset.sessionId;
           enterStep2SessionSelect();
         };
       });
 
-      $('#chkStep2Agree').onchange = (e) => {
-        SoundFX.click();
-        state.agreedTerms = e.target.checked;
-        updateStep2Footer();
-      };
+      const agreeChk = $('#chkSessionAgree');
+      if (agreeChk) {
+        agreeChk.onchange = (e) => {
+          SoundFX.click();
+          state.agreedSessionPolicy = e.target.checked;
+          updateStep2Footer();
+        };
+      }
 
       updateStep2Footer();
     }
 
     function updateStep2Footer() {
-      const ready = Boolean(state.selectedSessionId && state.agreedTerms);
+      const ready = Boolean(state.selectedSessionId && state.agreedSessionPolicy);
       $('#appFooter').innerHTML = `
-        <button id="btnStep2Next" ${ready ? '' : 'disabled'} class="btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition ${
+        <button id="btnConfirmSession" ${ready ? '' : 'disabled'} class="btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition ${
           ready
-            ? 'bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/30'
+            ? 'bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/25'
             : 'bg-[#1B202E] text-gray-500 cursor-not-allowed'
         }">
-          ${ready ? '다음 단계 (대기열 진입)' : '회차 선택 및 필수 동의를 완료해 주세요'}
+          다음 단계 (좌석 예매하기)
         </button>
       `;
 
       if (ready) {
-        $('#btnStep2Next').onclick = () => {
+        $('#btnConfirmSession').onclick = () => {
           SoundFX.click();
           state.metrics.step2Duration = (performance.now() - state.metrics.step2Start) / 1000;
           enterStep3Queue();
@@ -1780,466 +1707,347 @@
     }
 
     /* =========================================================================
-       11. STEP 3: 실시간 대기열 (0 ~ 50,000 완전 랜덤 & 닉네임 연동)
+       8. STEP 3-A: 실시간 대기열 (0 ~ 50,000 완전 랜덤)
        ========================================================================= */
     function enterStep3Queue() {
       state.step = 3;
-      const queueStartPerf = performance.now();
-      const react = state.metrics.reactionMs || 0;
-      const nickSafe = escapeHtml(state.nickname || '게스트');
 
+      // 약 5% 확률로 0번 즉시 입장, 나머지 95%는 1 ~ 50,000 완전 랜덤 순번 배정
       const isInstantZero = Math.random() < 0.05;
-      state.queueInitial = isInstantZero ? 0 : randInt(1, 50000);
-      state.queueCurrent = state.queueInitial;
-      state.metrics.queueInitial = state.queueInitial;
+      const initialNum = isInstantZero ? 0 : randInt(1, 50000);
 
-      const totalSimDurationMs = isInstantZero
-        ? 500
-        : Math.round(1200 + (state.queueInitial / 50000) * 3600);
+      state.queueInitial = initialNum;
+      state.queueCurrent = initialNum;
+      state.metrics.queueInitial = initialNum;
+
+      const nickSafe = escapeHtml(state.nickname || '게스트');
+      const queueStartPerf = performance.now();
 
       setHeader({
-        title: '접속 대기 안내',
+        title: '접속 대기 중',
         showBack: false,
-        progressPct: 50,
-        rightHtml: isInstantZero
-          ? `<span class="text-[11px] font-bold text-emerald-400">즉시 입장</span>`
-          : `<span class="text-[11px] font-bold text-amber-300 animate-pulse">대기중</span>`
+        progressPct: 45,
+        rightHtml: `<span class="text-[11px] font-bold text-[#00A7F6]">실시간 대기열</span>`
       });
 
       const content = $('#appContent');
       content.scrollTop = 0;
       content.innerHTML = `
-        <div class="h-full flex flex-col items-center justify-center px-6 py-10 text-center step-enter">
-          <div class="relative w-20 h-20 mb-6 flex items-center justify-center">
-            <div class="absolute inset-0 rounded-full border-4 border-[#1F2536]"></div>
-            <div class="absolute inset-0 rounded-full border-4 ${isInstantZero ? 'border-emerald-400' : 'border-t-[#00A7F6] border-r-[#0074E9] animate-spin'}"></div>
-            <span class="text-2xl">${isInstantZero ? '⚡' : '🎟️'}</span>
+        <div class="p-5 flex flex-col items-center justify-center min-h-[420px] text-center space-y-5 step-enter">
+          <div class="w-14 h-14 rounded-2xl bg-[#00A7F6]/15 border border-[#00A7F6]/40 flex items-center justify-center">
+            <div class="w-7 h-7 border-3 border-[#00A7F6]/30 border-t-[#00A7F6] rounded-full animate-spin"></div>
           </div>
 
-          <h2 class="text-lg font-extrabold text-white leading-snug">
-            <span class="${isInstantZero ? 'text-emerald-400' : 'text-[#00A7F6]'}">${nickSafe}</span>님, ${isInstantZero ? '대기 순번 0번! 즉시 입장합니다' : '현재 순번을 기다리고 있습니다'}
-          </h2>
-          <p class="text-xs text-gray-400 mt-1.5">
-            ${isInstantZero
-              ? `<span class="text-emerald-300 font-bold">대기 없음! 즉시 입장</span> · 최초 배정 <span class="text-white font-bold font-mono">0번</span>`
-              : `최초 배정 순번 <span class="text-white font-bold font-mono">${state.queueInitial.toLocaleString()}명</span> · 반응속도 <span class="text-[#00A7F6] font-bold font-mono">${react}ms</span>`
-            }
+          <div class="space-y-1">
+            <div class="text-xs font-extrabold text-[#00A7F6]">COUPANG PLAY WAITING ROOM</div>
+            <h2 class="text-base font-bold text-white">${nickSafe}님, 현재 순번을 기다리고 있습니다</h2>
+          </div>
+
+          <div class="w-full p-5 rounded-2xl bg-[#151922] border border-[#262E42] space-y-3">
+            <div class="text-xs text-gray-400">나의 현재 대기 순번</div>
+            <div id="queueNumText" class="text-4xl font-black font-mono tabular-nums ${initialNum === 0 ? 'text-emerald-400' : 'text-[#00A7F6]'}">
+              ${initialNum === 0 ? '0' : initialNum.toLocaleString()}
+            </div>
+            <div class="text-[11px] text-gray-400">
+              최초 배정 순번: <strong class="text-gray-200 font-mono">${initialNum.toLocaleString()}번</strong>
+            </div>
+
+            <div class="w-full h-2.5 rounded-full bg-[#0B0D12] overflow-hidden border border-[#22293B]">
+              <div id="queueBarFill" class="h-full bg-gradient-to-r from-[#0074E9] to-[#00A7F6] transition-all duration-150" style="width: ${initialNum === 0 ? '100%' : '6%'}"></div>
+            </div>
+
+            <div id="queueEtaText" class="text-xs font-semibold text-gray-300">
+              ${initialNum === 0 ? '🎉 대기 없음! 즉시 좌석 선택으로 이동합니다...' : '순번에 따라 자동으로 입장 처리됩니다.'}
+            </div>
+          </div>
+
+          <p class="text-[11px] text-gray-500 leading-relaxed">
+            ※ 새로고침하거나 뒤로가기를 누르면 대기 순번이 초기화됩니다.
           </p>
-
-          <div class="w-full mt-6 p-5 rounded-2xl bg-[#151922] border ${isInstantZero ? 'border-emerald-500/50' : 'border-[#262D40]'} shadow-xl">
-            <div class="flex items-center justify-between text-[11px] text-gray-400 mb-1">
-              <span>나의 현재 대기 순서</span>
-              <span class="font-mono text-gray-300">최초 ${state.queueInitial.toLocaleString()}번</span>
-            </div>
-            <div id="queueNumberDisplay" class="text-4xl font-black ${isInstantZero ? 'text-emerald-400' : 'text-[#00A7F6]'} tabular-nums mt-1 tracking-tight">
-              ${state.queueCurrent.toLocaleString()}
-            </div>
-            <div class="text-[11px] text-gray-400 mt-1.5">
-              ${isInstantZero
-                ? `<span class="text-emerald-300 font-bold">대기 인원 0명 · 곧바로 다음 단계로 입장합니다!</span>`
-                : `앞에 <span id="queueAheadText" class="text-white font-semibold tabular-nums">${state.queueCurrent.toLocaleString()}</span>명이 대기하고 있습니다`
-              }
-            </div>
-
-            <div class="w-full h-2.5 bg-[#0B0D12] rounded-full overflow-hidden mt-5 border border-[#242B3D]">
-              <div id="queueProgressBar" class="h-full ${isInstantZero ? 'bg-gradient-to-r from-emerald-500 to-sky-400' : 'bg-gradient-to-r from-[#0074E9] to-[#00A7F6]'} transition-all duration-100 rounded-full" style="width: ${isInstantZero ? 100 : 2}%"></div>
-            </div>
-            <div class="flex justify-between text-[11px] text-gray-400 mt-2 tabular-nums">
-              <span id="queuePctText">${isInstantZero ? '100%' : '2%'}</span>
-              <span id="queueEtaText">${isInstantZero ? '즉시 입장!' : `예상 대기 약 ${(totalSimDurationMs / 1000).toFixed(1)}초`}</span>
-            </div>
-          </div>
-
-          <div class="w-full mt-5 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-left flex items-start gap-2.5">
-            <span class="text-amber-400 text-sm shrink-0">⚠️</span>
-            <p class="text-[11px] text-amber-200/90 leading-relaxed">
-              <strong>새로고침하거나 뒤로가기를 누르지 마세요.</strong><br/>
-              창을 닫으면 대기 순번이 초기화되어 다시 대기해야 합니다.
-            </p>
-          </div>
         </div>
       `;
 
       $('#appFooter').innerHTML = `
-        <button disabled class="w-full py-3.5 rounded-xl bg-[#191E2B] text-gray-500 font-bold text-sm cursor-not-allowed">
-          ${isInstantZero ? '대기 순번 0번! 곧바로 다음 단계로 이동합니다...' : '순서가 되면 자동으로 다음 단계로 이동합니다...'}
+        <button disabled class="w-full py-3.5 rounded-xl bg-[#181D2A] text-gray-500 font-bold text-sm cursor-not-allowed">
+          순번 도래 시 자동 입장 중...
         </button>
       `;
 
       const proceedAfterQueue = () => {
-        if (state.step !== 3) return;
+        clearAllTimers();
         state.metrics.queueDuration = (performance.now() - queueStartPerf) / 1000;
-        SoundFX.open();
         if (state.settings.captchaEnabled) {
-          enterStepCaptcha();
+          enterStep3Captcha();
         } else {
-          state.metrics.captchaUsed = false;
-          state.metrics.captchaDuration = null;
-          state.metrics.captchaWrongAttempts = 0;
           enterStep4SeatSelection();
         }
       };
 
-      if (isInstantZero) {
-        showToast('🎉 대기 순번 0번 당첨! 대기 없이 즉시 입장합니다.', 'success');
-        state.timers.queueZeroTimeout = setTimeout(() => {
-          state.timers.queueZeroTimeout = null;
-          proceedAfterQueue();
-        }, 500);
+      if (initialNum === 0) {
+        state.timers.queueInterval = setTimeout(proceedAfterQueue, 520);
         return;
       }
 
-      const startTime = performance.now();
+      // 순번 비례 1.2초 ~ 4.8초 내 부드럽게 0까지 감소
+      const totalDurationMs = Math.round(1200 + (initialNum / 50000) * 3600);
       state.timers.queueInterval = setInterval(() => {
-        if (state.step !== 3) {
-          clearInterval(state.timers.queueInterval);
-          state.timers.queueInterval = null;
-          return;
-        }
-        const elapsed = performance.now() - startTime;
-        const progress = Math.min(1, elapsed / totalSimDurationMs);
-        const eased = 1 - Math.pow(1 - progress, 1.9);
-        state.queueCurrent = Math.max(0, Math.round(state.queueInitial * (1 - eased)));
+        if (state.step !== 3) return;
+        const elapsed = performance.now() - queueStartPerf;
+        const progress = Math.min(1, elapsed / totalDurationMs);
+        const eased = 1 - Math.pow(1 - progress, 1.35);
+        const remain = Math.max(0, Math.round(initialNum * (1 - eased)));
+        state.queueCurrent = remain;
 
-        const pct = Math.max(2, Math.round(eased * 100));
-        const numEl = $('#queueNumberDisplay');
-        const aheadEl = $('#queueAheadText');
-        const barEl = $('#queueProgressBar');
-        const pctEl = $('#queuePctText');
+        const numEl = $('#queueNumText');
+        const barEl = $('#queueBarFill');
         const etaEl = $('#queueEtaText');
-
-        if (numEl) numEl.textContent = state.queueCurrent.toLocaleString();
-        if (aheadEl) aheadEl.textContent = state.queueCurrent.toLocaleString();
-        if (barEl) barEl.style.width = `${pct}%`;
-        if (pctEl) pctEl.textContent = `${pct}%`;
+        if (numEl) numEl.textContent = remain.toLocaleString();
+        if (barEl) barEl.style.width = `${Math.max(6, Math.round(eased * 100))}%`;
         if (etaEl) {
-          const remainSec = Math.max(0.1, (totalSimDurationMs - elapsed) / 1000);
-          etaEl.textContent = progress >= 1 ? '입장 중...' : `예상 대기 약 ${remainSec.toFixed(1)}초`;
+          const leftSec = Math.max(0.1, (totalDurationMs - elapsed) / 1000);
+          etaEl.textContent = remain > 0 ? `예상 대기 시간 약 ${leftSec.toFixed(1)}초` : '입장 승인 완료! 이동 중...';
         }
 
         if (progress >= 1) {
-          clearInterval(state.timers.queueInterval);
-          state.timers.queueInterval = null;
           proceedAfterQueue();
         }
-      }, 45);
+      }, 65);
     }
 
     /* =========================================================================
-       11-B. STEP 3.5: 안심예매 보안문자 입력 (대기열 통과 직후 실행)
+       9. STEP 3-B: 안심예매 보안문자 입력 단계
        ========================================================================= */
     function generateCaptchaCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-      let result = '';
+      let code = '';
       for (let i = 0; i < 6; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
+        code += chars[Math.floor(Math.random() * chars.length)];
       }
-      return result;
+      state.captchaCode = code;
+      return code;
     }
 
-    function renderCaptchaCanvas(canvas, code) {
+    function drawCaptchaCanvas() {
+      const canvas = $('#captchaCanvas');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
 
-      const W = 240;
-      const H = 76;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = W * dpr;
-      canvas.height = H * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, '#0E1320');
+      grad.addColorStop(0.5, '#162036');
+      grad.addColorStop(1, '#0C111C');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
 
-      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-      bgGrad.addColorStop(0, '#0C1426');
-      bgGrad.addColorStop(0.5, '#162442');
-      bgGrad.addColorStop(1, '#0F182D');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, 6, W * 0.5, H * 0.5, W * 0.65);
-      glow.addColorStop(0, 'rgba(0, 167, 246, 0.22)');
-      glow.addColorStop(1, 'rgba(0, 167, 246, 0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, W, H);
-
-      for (let i = 0; i < 6; i++) {
+      // 노이즈 점
+      for (let i = 0; i < 55; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(56, 189, 248, 0.25)' : 'rgba(255, 255, 255, 0.16)';
         ctx.beginPath();
-        ctx.strokeStyle = i % 2 === 0
-          ? `rgba(56, 189, 248, ${(0.18 + Math.random() * 0.22).toFixed(2)})`
-          : `rgba(148, 163, 184, ${(0.15 + Math.random() * 0.2).toFixed(2)})`;
-        ctx.lineWidth = 1 + Math.random() * 1.3;
-        ctx.moveTo(Math.random() * 40, Math.random() * H);
+        ctx.arc(Math.random() * w, Math.random() * h, Math.random() * 1.8 + 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 곡선 간섭선
+      for (let i = 0; i < 4; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(0, 167, 246, 0.45)' : 'rgba(168, 85, 247, 0.4)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(8, randInt(12, h - 12));
         ctx.bezierCurveTo(
-          W * 0.3 + (Math.random() * 30 - 15), Math.random() * H,
-          W * 0.7 + (Math.random() * 30 - 15), Math.random() * H,
-          W - Math.random() * 30, Math.random() * H
+          w * 0.33, randInt(4, h - 4),
+          w * 0.66, randInt(4, h - 4),
+          w - 8, randInt(12, h - 12)
         );
         ctx.stroke();
       }
 
-      const palette = ['#F8FAFC', '#7DD3FC', '#E0F2FE', '#C4B5FD', '#BAE6FD', '#FFFFFF'];
-      const slotW = (W - 28) / 6;
+      // 왜곡된 6자리 문자 렌더링
+      const code = state.captchaCode || generateCaptchaCode();
+      const palette = ['#F8FAFC', '#7DD3FC', '#E0F2FE', '#C4B5FD', '#BAE6FD'];
+      const stepX = (w - 36) / code.length;
 
       for (let i = 0; i < code.length; i++) {
         const ch = code[i];
-        const fontSize = randInt(28, 34);
-        const angle = (Math.random() * 0.52) - 0.26;
-        const x = 18 + i * slotW + slotW * 0.45 + (Math.random() * 5 - 2.5);
-        const y = H * 0.54 + (Math.random() * 12 - 6);
+        const x = 22 + i * stepX + randInt(-2, 3);
+        const y = h / 2 + randInt(-5, 6);
+        const angle = (Math.random() - 0.5) * 0.48;
+        const fontSize = randInt(25, 30);
 
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(angle);
-        ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, sans-serif`;
+        ctx.font = `900 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = 'rgba(11, 13, 18, 0.75)';
-        ctx.strokeText(ch, 0, 0);
-
-        ctx.fillStyle = palette[randInt(0, palette.length - 1)];
+        ctx.fillStyle = palette[i % palette.length];
+        ctx.shadowColor = 'rgba(0, 167, 246, 0.45)';
+        ctx.shadowBlur = 4;
         ctx.fillText(ch, 0, 0);
         ctx.restore();
       }
-
-      for (let i = 0; i < 2; i++) {
-        ctx.beginPath();
-        ctx.strokeStyle = 'rgba(0, 167, 246, 0.34)';
-        ctx.lineWidth = 1.2;
-        ctx.moveTo(8, randInt(14, H - 14));
-        ctx.quadraticCurveTo(W * 0.5, randInt(8, H - 8), W - 8, randInt(14, H - 14));
-        ctx.stroke();
-      }
-
-      for (let i = 0; i < 65; i++) {
-        ctx.fillStyle = Math.random() > 0.5
-          ? `rgba(255, 255, 255, ${(0.12 + Math.random() * 0.28).toFixed(2)})`
-          : `rgba(0, 167, 246, ${(0.18 + Math.random() * 0.35).toFixed(2)})`;
-        const r = 0.7 + Math.random() * 1.4;
-        ctx.beginPath();
-        ctx.arc(Math.random() * W, Math.random() * H, r, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
 
-    function speakCaptchaCode(code) {
+    function speakCaptchaCode() {
+      SoundFX.click();
       if (!('speechSynthesis' in window)) {
-        showToast('이 브라우저는 음성 듣기 기능을 지원하지 않습니다.', 'error');
+        showToast('현재 브라우저에서는 음성 안내를 지원하지 않습니다.', 'info');
         return;
       }
       try {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(code.split('').join(', '));
+        const utter = new SpeechSynthesisUtterance(state.captchaCode.split('').join(' '));
         utter.lang = 'en-US';
-        utter.rate = 0.78;
-        utter.pitch = 1.0;
-
-        const audioBtn = $('#btnCaptchaAudio');
-        if (audioBtn) audioBtn.classList.add('border-[#00A7F6]', 'text-[#00A7F6]');
-        utter.onend = () => {
-          if (audioBtn) audioBtn.classList.remove('border-[#00A7F6]', 'text-[#00A7F6]');
-        };
-        utter.onerror = () => {
-          if (audioBtn) audioBtn.classList.remove('border-[#00A7F6]', 'text-[#00A7F6]');
-        };
+        utter.rate = 0.85;
         window.speechSynthesis.speak(utter);
-      } catch (e) {
-        showToast('음성 출력 중 오류가 발생했습니다.', 'error');
-      }
+      } catch (e) {}
     }
 
-    function enterStepCaptcha() {
+    function enterStep3Captcha() {
       state.step = 3.5;
-      state.captchaCode = generateCaptchaCode();
-      state.captchaConsecutiveWrong = 0;
-      state.metrics.captchaStart = performance.now();
       state.metrics.captchaUsed = true;
-      state.metrics.captchaDuration = null;
+      state.metrics.captchaStart = performance.now();
       state.metrics.captchaWrongAttempts = 0;
-
-      const nickSafe = escapeHtml(state.nickname || '게스트');
+      state.captchaWrongStreak = 0;
+      generateCaptchaCode();
 
       setHeader({
-        title: '안심예매 보안문자 입력',
-        showBack: true,
-        onBack: () => { SoundFX.click(); resetSimulation(false); },
-        progressPct: 60,
-        rightHtml: `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-[#00A7F6]/15 text-[#00A7F6] border border-[#00A7F6]/35">🛡️ 안심예매</span>`
+        title: '안심예매 보안문자',
+        showBack: false,
+        progressPct: 56,
+        rightHtml: `<span class="px-2 py-0.5 rounded bg-[#00A7F6]/15 border border-[#00A7F6]/35 text-[11px] font-bold text-[#38BDF8]">🛡️ 안심예매</span>`
       });
 
       const content = $('#appContent');
       content.scrollTop = 0;
       content.innerHTML = `
-        <div class="h-full flex flex-col justify-center px-4 py-6 step-enter">
-          <div class="rounded-3xl bg-[#151922] border border-[#283044] p-5 shadow-2xl space-y-4">
-            <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-[#00A7F6]/15 border border-[#00A7F6]/35 flex items-center justify-center text-xl shrink-0">
-                🛡️
+        <div class="p-4 flex flex-col justify-center min-h-[420px] step-enter">
+          <div id="captchaBoxCard" class="p-5 rounded-2xl bg-[#151922] border border-[#2A3248] shadow-xl space-y-4">
+            <div class="text-center space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#00A7F6]/15 text-[#00A7F6] text-[11px] font-extrabold">
+                🛡️ 부정예매 방지 문자 확인
               </div>
-              <div class="min-w-0">
-                <div class="text-[11px] font-extrabold text-[#00A7F6] tracking-wide">SAFE RESERVATION</div>
-                <h2 class="text-base font-black text-white mt-0.5">안심예매 보안문자 입력</h2>
-                <p class="text-xs text-gray-300 mt-1 leading-relaxed">
-                  부정 예매 방지를 위해 아래 문자를 입력해주세요.<br/>
-                  <span class="text-sky-300 font-semibold">대소문자 구분 없음</span> · ${nickSafe}님 인증 대기중
-                </p>
-              </div>
+              <h2 class="text-base font-black text-white pt-1">문자를 입력해 주세요</h2>
+              <p class="text-xs text-gray-400">아래 이미지에 표시된 영문 대문자 6자리를 입력하면 좌석 선택창으로 이동합니다.</p>
             </div>
 
-            <div class="flex items-stretch gap-2">
-              <div class="flex-1 rounded-2xl overflow-hidden border border-[#2C354C] bg-[#0C1426] flex items-center justify-center p-1 shadow-inner">
-                <canvas id="captchaCanvas" class="w-full h-[76px] rounded-xl block"></canvas>
-              </div>
-              <div class="flex flex-col gap-1.5 shrink-0 w-[86px]">
-                <button id="btnCaptchaRefresh" type="button" class="btn-press flex-1 rounded-xl bg-[#1C2232] hover:bg-[#252D42] border border-[#2E3750] text-gray-200 text-[11px] font-bold flex items-center justify-center gap-1 transition">
-                  <span>↻</span>
-                  <span>새로고침</span>
+            <div class="flex items-center justify-center gap-2">
+              <canvas id="captchaCanvas" width="240" height="74" class="rounded-xl border border-[#2D364D] bg-[#0E1320] shrink-0"></canvas>
+              <div class="flex flex-col gap-1.5">
+                <button id="btnRefreshCaptcha" type="button" title="새로고침" class="btn-press px-2.5 py-2 rounded-xl bg-[#1D2436] hover:bg-[#27314A] border border-[#2F3A54] text-xs font-bold text-gray-200">
+                  ↻ 새로고침
                 </button>
-                <button id="btnCaptchaAudio" type="button" class="btn-press flex-1 rounded-xl bg-[#1C2232] hover:bg-[#252D42] border border-[#2E3750] text-gray-200 text-[11px] font-bold flex items-center justify-center gap-1 transition">
-                  <span>🔊</span>
-                  <span>음성듣기</span>
+                <button id="btnSpeakCaptcha" type="button" title="음성 듣기" class="btn-press px-2.5 py-2 rounded-xl bg-[#1D2436] hover:bg-[#27314A] border border-[#2F3A54] text-xs font-bold text-gray-200">
+                  🔊 음성듣기
                 </button>
               </div>
             </div>
 
-            <div>
-              <div id="captchaInputWrap" class="relative">
-                <input
-                  id="captchaInput"
-                  type="text"
-                  maxlength="6"
-                  autocomplete="off"
-                  autocapitalize="characters"
-                  spellcheck="false"
-                  placeholder="영문 6자리 입력"
-                  class="w-full px-4 py-3.5 rounded-xl bg-[#0B0D12] border-2 border-[#2A3248] focus:border-[#00A7F6] focus:outline-none text-white text-center font-mono font-black text-xl tracking-[0.35em] uppercase placeholder:tracking-normal placeholder:font-sans placeholder:text-sm placeholder:font-semibold placeholder:text-gray-500 transition select-text"
-                />
-              </div>
-              <p id="captchaErrorMsg" class="text-xs text-red-400 font-semibold mt-2 min-h-[18px] text-center"></p>
-            </div>
-
-            <div class="px-3 py-2.5 rounded-xl bg-[#0E1118] border border-[#22283A] flex items-center justify-between text-[11px] text-gray-400">
-              <span>Enter 키로 즉시 제출</span>
-              <span>3회 오답 시 새 문자 자동 발급</span>
+            <div class="space-y-1.5">
+              <input
+                id="captchaInput"
+                type="text"
+                maxlength="6"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="영문 6자리 입력"
+                class="w-full px-4 py-3.5 rounded-xl bg-[#0B0D12] border-2 border-[#2A3248] focus:border-[#00A7F6] focus:outline-none text-center font-mono text-xl font-black tracking-[0.35em] text-white uppercase placeholder-gray-600 select-text"
+              />
+              <p id="captchaErrorMsg" class="text-xs text-center text-red-400 font-bold min-h-[18px]"></p>
             </div>
           </div>
         </div>
       `;
 
       $('#appFooter').innerHTML = `
-        <button id="btnCaptchaSubmit" class="btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] hover:brightness-110 text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/30 transition">
-          입력완료
+        <button id="btnSubmitCaptcha" type="button" class="btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/30">
+          입력 완료
         </button>
       `;
 
-      renderCaptchaCanvas($('#captchaCanvas'), state.captchaCode);
+      drawCaptchaCanvas();
+
       const inputEl = $('#captchaInput');
-      setTimeout(() => {
-        if (inputEl) inputEl.focus();
-      }, 50);
+      const errEl = $('#captchaErrorMsg');
+      const cardEl = $('#captchaBoxCard');
+
+      const verifyCaptcha = () => {
+        const typed = (inputEl.value || '').trim().toUpperCase();
+        if (typed === state.captchaCode) {
+          SoundFX.captchaPass();
+          state.metrics.captchaDuration = (performance.now() - state.metrics.captchaStart) / 1000;
+          enterStep4SeatSelection();
+          return;
+        }
+
+        SoundFX.error();
+        state.metrics.captchaWrongAttempts += 1;
+        state.captchaWrongStreak += 1;
+        inputEl.value = '';
+
+        if (state.captchaWrongStreak >= 3) {
+          state.captchaWrongStreak = 0;
+          generateCaptchaCode();
+          drawCaptchaCanvas();
+          if (errEl) errEl.textContent = '3회 오입력으로 새 보안문자가 발급되었습니다.';
+        } else {
+          if (errEl) errEl.textContent = `보안문자가 일치하지 않습니다. 다시 입력해 주세요. (${state.captchaWrongStreak}/3)`;
+        }
+
+        if (cardEl) {
+          cardEl.classList.remove('animate-shake');
+          void cardEl.offsetWidth;
+          cardEl.classList.add('animate-shake');
+        }
+        inputEl.focus();
+      };
+
+      $('#btnRefreshCaptcha').onclick = () => {
+        SoundFX.click();
+        state.captchaWrongStreak = 0;
+        generateCaptchaCode();
+        drawCaptchaCanvas();
+        inputEl.value = '';
+        if (errEl) errEl.textContent = '';
+        inputEl.focus();
+      };
+
+      $('#btnSpeakCaptcha').onclick = speakCaptchaCode;
+      $('#btnSubmitCaptcha').onclick = verifyCaptcha;
 
       inputEl.addEventListener('input', () => {
-        const cleaned = inputEl.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 6);
-        if (inputEl.value !== cleaned) inputEl.value = cleaned;
-        if (cleaned.length > 0) {
-          const errEl = $('#captchaErrorMsg');
-          if (errEl) errEl.textContent = '';
-        }
+        inputEl.value = inputEl.value.toUpperCase().replace(/[^A-Z]/g, '');
+        if (errEl) errEl.textContent = '';
       });
 
       inputEl.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          handleCaptchaSubmit();
+          verifyCaptcha();
         }
       });
 
-      $('#btnCaptchaRefresh').onclick = () => {
-        SoundFX.click();
-        if ('speechSynthesis' in window) {
-          try { window.speechSynthesis.cancel(); } catch (e) {}
-        }
-        state.captchaCode = generateCaptchaCode();
-        state.captchaConsecutiveWrong = 0;
-        renderCaptchaCanvas($('#captchaCanvas'), state.captchaCode);
-        inputEl.value = '';
-        $('#captchaErrorMsg').textContent = '';
-        inputEl.focus();
-      };
-
-      $('#btnCaptchaAudio').onclick = () => {
-        SoundFX.click();
-        speakCaptchaCode(state.captchaCode);
-        inputEl.focus();
-      };
-
-      $('#btnCaptchaSubmit').onclick = handleCaptchaSubmit;
-    }
-
-    function handleCaptchaSubmit() {
-      if (state.step !== 3.5) return;
-      const inputEl = $('#captchaInput');
-      const wrapEl = $('#captchaInputWrap');
-      const errEl = $('#captchaErrorMsg');
-      if (!inputEl) return;
-
-      const typed = inputEl.value.trim().toUpperCase();
-
-      if (typed === state.captchaCode) {
-        if ('speechSynthesis' in window) {
-          try { window.speechSynthesis.cancel(); } catch (e) {}
-        }
-        state.metrics.captchaDuration = (performance.now() - state.metrics.captchaStart) / 1000;
-        SoundFX.captchaPass();
-        showToast(`🛡️ 안심예매 통과! (${state.metrics.captchaDuration.toFixed(2)}초)`, 'success');
-        enterStep4SeatSelection();
-        return;
-      }
-
-      state.captchaConsecutiveWrong += 1;
-      state.metrics.captchaWrongAttempts += 1;
-      SoundFX.error();
-
-      inputEl.value = '';
-      if (wrapEl) {
-        wrapEl.classList.remove('animate-shake');
-        void wrapEl.offsetWidth;
-        wrapEl.classList.add('animate-shake');
-      }
-
-      if (state.captchaConsecutiveWrong >= 3) {
-        state.captchaCode = generateCaptchaCode();
-        state.captchaConsecutiveWrong = 0;
-        renderCaptchaCanvas($('#captchaCanvas'), state.captchaCode);
-        if (errEl) {
-          errEl.textContent = '보안문자가 일치하지 않습니다. 3회 오답으로 새 문자가 발급되었습니다.';
-        }
-        showToast('3회 오답으로 보안문자가 새로 발급되었습니다.', 'error');
-      } else {
-        if (errEl) {
-          errEl.textContent = '보안문자가 일치하지 않습니다. 다시 입력해주세요.';
-        }
-      }
-
-      inputEl.focus();
+      setTimeout(() => inputEl.focus(), 50);
     }
 
     /* =========================================================================
-       12. STEP 4: 올림픽홀 좌석 선택 (SVG 구역맵, 직접/자동, 8분 타이머, F5, 이선좌, 취켓팅)
+       10. STEP 4: 올림픽홀 좌석 데이터 & 좌석 선택
        ========================================================================= */
     function initSeatsData() {
       const isCancel = state.settings.mode === 'cancel';
+      const isInferno = state.settings.difficulty === 'inferno';
       const diff = DIFFICULTY_CFG[state.settings.difficulty];
       const queuePenalty = isCancel ? 0 : Math.min(0.20, (state.queueInitial / 50000) * 0.20);
-      const baseSoldProb = Math.min(0.92, diff.initialSoldRatio + queuePenalty);
+      const baseSoldProb = Math.min(isInferno ? 0.96 : 0.92, diff.initialSoldRatio + queuePenalty);
 
       state.seatsByZone = {};
       CONCERT_INFO.zones.forEach((zone) => {
         const seats = [];
         const isHotCenter = zone.id === 'F1' || zone.id === 'F2' || zone.id === 'F3' || zone.id === 'F4' || zone.id === '1F-C2';
         const zoneBias = (zone.grade === 'VIP' ? 0.11 : zone.floor === '1F' ? 0.03 : -0.08) + (isHotCenter ? 0.04 : 0);
-        const zoneSoldProb = isCancel ? 1.0 : Math.min(0.95, Math.max(0.1, baseSoldProb + zoneBias));
+        const zoneSoldProb = isCancel ? 1.0 : Math.min(isInferno ? 0.98 : 0.95, Math.max(0.1, baseSoldProb + zoneBias));
 
         for (let r = 1; r <= zone.rows; r++) {
           for (let c = 1; c <= zone.cols; c++) {
@@ -2258,7 +2066,8 @@
       if (!isCancel && getTotalAvailableCount() < state.settings.qty + 4) {
         const fallbackZoneId = CONCERT_INFO.zones[CONCERT_INFO.zones.length - 1].id;
         const list = state.seatsByZone[fallbackZoneId];
-        for (let i = 0; i < 8 && i < list.length; i++) {
+        const minGuarantee = isInferno ? state.settings.qty + 3 : 8;
+        for (let i = 0; i < minGuarantee && i < list.length; i++) {
           list[i].status = 'available';
         }
       }
@@ -2337,6 +2146,7 @@
       }
 
       const count = randInt(minCount, maxCount);
+      const stealProb = state.settings.difficulty === 'inferno' ? 0.48 : 0.32;
       let stolenSelected = false;
 
       for (let i = 0; i < count; i++) {
@@ -2346,7 +2156,7 @@
 
         const isUserSelected = state.selectedSeats.some((s) => s.seatId === picked.seat.id);
         if (isUserSelected) {
-          if (Math.random() < 0.32) {
+          if (Math.random() < stealProb) {
             picked.seat.status = 'sold';
             state.selectedSeats = state.selectedSeats.filter((s) => s.seatId !== picked.seat.id);
             stolenSelected = true;
@@ -2974,13 +2784,15 @@
 
     function attemptConfirmDirectSeats() {
       const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const isInferno = state.settings.difficulty === 'inferno';
       const alreadyTaken = state.selectedSeats.some((sel) => {
         const seatObj = state.seatsByZone[sel.zoneId].find((s) => s.id === sel.seatId);
         return !seatObj || seatObj.status === 'sold';
       });
 
       const hasVip = state.selectedSeats.some((s) => s.grade === 'VIP');
-      const prob = Math.min(0.60, diff.iseonjwaProb * 0.8 + (hasVip ? 0.06 : 0));
+      const probCap = isInferno ? 0.72 : 0.60;
+      const prob = Math.min(probCap, diff.iseonjwaProb * 0.85 + (hasVip ? 0.08 : 0));
       const hitIseonjwa = alreadyTaken || Math.random() < prob;
 
       if (hitIseonjwa) {
@@ -3611,7 +3423,10 @@
     function calculateRank() {
       if (!state.metrics.resultSuccess) return 'FAIL';
       const t = state.metrics.totalActiveSec;
-      const diffBonus = state.settings.difficulty === 'hell' ? 3.5 : state.settings.difficulty === 'normal' ? 1.5 : 0;
+      const diffBonus =
+        state.settings.difficulty === 'inferno' ? 5.5 :
+        state.settings.difficulty === 'hell' ? 3.5 :
+        state.settings.difficulty === 'normal' ? 1.5 : 0;
       const qtyBonus = state.settings.qty === 2 ? 1.5 : 0;
       const cancelBonus = state.settings.mode === 'cancel' ? 4.0 : 0;
       const captchaBonus = state.metrics.captchaUsed ? 2.5 : 0;
@@ -3829,7 +3644,7 @@
 
       $('#btnRetrySame').onclick = () => {
         SoundFX.click();
-        resetSimulation(state.settings.mode === 'regular');
+        resetSimulation(false);
       };
       $('#btnViewRecordsFromResult').onclick = () => {
         SoundFX.click();
