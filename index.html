@@ -356,20 +356,20 @@
         <div id="modalBox" class="w-full max-w-[350px] bg-[#151922] border border-[#2A3248] rounded-2xl shadow-2xl overflow-hidden step-enter"></div>
       </div>
 
-      <!-- 쿠페이 6자리 랜덤 보안 키패드 바텀시트 -->
+      <!-- 쿠페이 / 앱카드 6자리 랜덤 보안 키패드 바텀시트 -->
       <div id="keypadOverlay" class="hidden absolute inset-0 bg-black/80 backdrop-blur-[2px] z-50 flex flex-col justify-end">
         <div class="bg-[#131720] border-t border-[#2A3248] rounded-t-3xl px-5 pt-5 pb-6 shadow-2xl step-enter">
           <div class="flex items-center justify-between mb-3">
             <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-[#0074E9] text-white text-[11px] font-extrabold">쿠페이</span>
-              <span class="text-sm font-bold text-white">결제 비밀번호 6자리 입력</span>
+              <span id="keypadBadge" class="px-2 py-0.5 rounded bg-[#0074E9] text-white text-[11px] font-extrabold">쿠페이</span>
+              <span id="keypadTitle" class="text-sm font-bold text-white">결제 비밀번호 6자리 입력</span>
             </div>
             <button id="btnCloseKeypad" class="text-gray-400 hover:text-white p-1 text-lg leading-none">✕</button>
           </div>
 
-          <div class="mb-4 px-3 py-2 rounded-xl bg-[#00A7F6]/10 border border-[#00A7F6]/30 flex items-center justify-between text-xs">
-            <span class="text-sky-200 font-medium">실전 키패드 연습</span>
-            <span class="text-[#00A7F6] font-bold">아무 숫자 6자리 입력 시 결제 완료</span>
+          <div class="mb-4 px-3 py-2 rounded-xl bg-[#00A7F6]/10 border border-[#00A7F6]/30 flex items-center justify-between text-xs gap-2">
+            <span id="keypadSubInfo" class="text-sky-200 font-medium truncate">실전 보안 키패드</span>
+            <span class="text-[#00A7F6] font-bold shrink-0">아무 6자리 입력 시 완료</span>
           </div>
 
           <!-- 6자리 도트 표시 -->
@@ -490,22 +490,173 @@
         { id: 's3', dateLabel: '2027년 2월 21일(일)', timeLabel: '17:00', dayTag: '3회차 · 막콘' }
       ],
       grades: {
-        VIP: { name: 'VIP석 (1층 플로어 A1~A3)', price: 187000, color: '#A855F7', hex: '#9333EA' },
-        R:   { name: 'R석 (2층 지정석 B1~B4)',   price: 154000, color: '#00A7F6', hex: '#0284C7' },
-        S:   { name: 'S석 (2층 상단 C1~C3)',     price: 121000, color: '#10B981', hex: '#059669' }
+        VIP:    { name: 'VIP석 (FLOOR F1~F4)',      shortName: 'VIP석',    price: 187000, color: '#B36AE2', hex: '#B36AE2' },
+        NORMAL: { name: '일반석 (1층·2층 지정석)',   shortName: '일반석',   price: 154000, color: '#6E81CA', hex: '#6E81CA' },
+        WHEEL:  { name: '휠체어석 (1층 B1·D1)',     shortName: '휠체어석', price: 154000, color: '#6EE7B7', hex: '#34D399' }
       },
-      // 서울 올림픽공원 올림픽홀 맞춤형 SVG 구역 배치도
+      // 첨부된 실제 좌석 배치도 기반 인터랙티브 SVG 구역 데이터 (viewBox 0 0 360 364)
       zones: [
-        { id: 'A1', name: '1층 플로어 A1구역', grade: 'VIP', floor: '1F', rows: 6, cols: 8,  x: 26,  y: 86,  w: 90, h: 70 },
-        { id: 'A2', name: '1층 플로어 A2구역', grade: 'VIP', floor: '1F', rows: 6, cols: 8,  x: 125, y: 86,  w: 90, h: 70 },
-        { id: 'A3', name: '1층 플로어 A3구역', grade: 'VIP', floor: '1F', rows: 6, cols: 8,  x: 224, y: 86,  w: 90, h: 70 },
-        { id: 'B1', name: '2층 지정석 B1구역', grade: 'R',   floor: '2F', rows: 6, cols: 8,  x: 18,  y: 186, w: 71, h: 64 },
-        { id: 'B2', name: '2층 지정석 B2구역', grade: 'R',   floor: '2F', rows: 6, cols: 9,  x: 96,  y: 194, w: 71, h: 64 },
-        { id: 'B3', name: '2층 지정석 B3구역', grade: 'R',   floor: '2F', rows: 6, cols: 9,  x: 173, y: 194, w: 71, h: 64 },
-        { id: 'B4', name: '2층 지정석 B4구역', grade: 'R',   floor: '2F', rows: 6, cols: 8,  x: 251, y: 186, w: 71, h: 64 },
-        { id: 'C1', name: '2층 상단 C1구역',   grade: 'S',   floor: '2F', rows: 5, cols: 9,  x: 32,  y: 274, w: 86, h: 56 },
-        { id: 'C2', name: '2층 상단 C2구역',   grade: 'S',   floor: '2F', rows: 5, cols: 10, x: 127, y: 282, w: 86, h: 56 },
-        { id: 'C3', name: '2층 상단 C3구역',   grade: 'S',   floor: '2F', rows: 5, cols: 9,  x: 222, y: 274, w: 86, h: 56 }
+        // FLOOR VIP석 (F1~F4)
+        {
+          id: 'F1', shortLabel: 'F1', name: 'FLOOR F1구역', grade: 'VIP', floor: 'FLOOR', rows: 5, cols: 7,
+          paths: ['M 143 94 L 177 94 L 177 136 Q 165 135 155 139 Q 143 122 143 94 Z'],
+          labels: [{ text: 'F1', x: 161, y: 112, countY: 123 }]
+        },
+        {
+          id: 'F2', shortLabel: 'F2', name: 'FLOOR F2구역', grade: 'VIP', floor: 'FLOOR', rows: 5, cols: 7,
+          paths: ['M 183 94 L 217 94 Q 217 122 205 139 Q 195 135 183 136 Z'],
+          labels: [{ text: 'F2', x: 199, y: 112, countY: 123 }]
+        },
+        {
+          id: 'F3', shortLabel: 'F3', name: 'FLOOR F3구역', grade: 'VIP', floor: 'FLOOR', rows: 7, cols: 8,
+          paths: ['M 133 147 L 155 163 Q 159 181 177 185 L 177 230 L 164 230 L 164 238 L 133 238 Z'],
+          labels: [{ text: 'F3', x: 153, y: 204, countY: 216 }]
+        },
+        {
+          id: 'F4', shortLabel: 'F4', name: 'FLOOR F4구역', grade: 'VIP', floor: 'FLOOR', rows: 7, cols: 8,
+          paths: ['M 227 147 L 205 163 Q 201 181 183 185 L 183 230 L 196 230 L 196 238 L 227 238 Z'],
+          labels: [{ text: 'F4', x: 207, y: 204, countY: 216 }]
+        },
+
+        // 1F 일반석 (B1, B2, C1~C3, D1, D2)
+        {
+          id: '1F-B1', shortLabel: '1F B1', name: '1층 B1구역', grade: 'NORMAL', floor: '1F', rows: 6, cols: 8,
+          paths: [
+            'M 74 146 L 96 125 L 114 143 L 114 156 L 78 192 L 74 188 Z',
+            'M 83 196 L 114 165 L 114 221 L 111 224 Z'
+          ],
+          labels: [
+            { text: 'B1', x: 92, y: 154, countY: 164 },
+            { text: 'B1', x: 103, y: 197 }
+          ]
+        },
+        {
+          id: '1F-B2', shortLabel: '1F B2', name: '1층 B2구역', grade: 'NORMAL', floor: '1F', rows: 6, cols: 8,
+          paths: [
+            'M 74 202 L 78 198 L 106 226 L 74 258 Z',
+            'M 79 262 L 110 231 L 114 235 L 114 268 L 99 283 Z'
+          ],
+          labels: [
+            { text: 'B2', x: 86, y: 230 },
+            { text: 'B2', x: 100, y: 257, countY: 267 }
+          ]
+        },
+        {
+          id: '1F-C1', shortLabel: '1F C1', name: '1층 C1구역', grade: 'NORMAL', floor: '1F', rows: 5, cols: 8,
+          paths: ['M 124 282 L 130 288 L 151 288 L 151 313 L 118 313 L 106 301 Z'],
+          labels: [{ text: 'C1', x: 132, y: 299, countY: 309 }]
+        },
+        {
+          id: '1F-C2', shortLabel: '1F C2', name: '1층 C2구역', grade: 'NORMAL', floor: '1F', rows: 5, cols: 9,
+          paths: ['M 156 288 L 204 288 L 204 313 L 156 313 Z'],
+          labels: [{ text: 'C2', x: 180, y: 299, countY: 309 }]
+        },
+        {
+          id: '1F-C3', shortLabel: '1F C3', name: '1층 C3구역', grade: 'NORMAL', floor: '1F', rows: 5, cols: 8,
+          paths: ['M 236 282 L 230 288 L 209 288 L 209 313 L 242 313 L 254 301 Z'],
+          labels: [{ text: 'C3', x: 228, y: 299, countY: 309 }]
+        },
+        {
+          id: '1F-D1', shortLabel: '1F D1', name: '1층 D1구역', grade: 'NORMAL', floor: '1F', rows: 6, cols: 8,
+          paths: [
+            'M 286 146 L 264 125 L 246 143 L 246 156 L 282 192 L 286 188 Z',
+            'M 277 196 L 246 165 L 246 221 L 249 224 Z'
+          ],
+          labels: [
+            { text: 'D1', x: 268, y: 154, countY: 164 },
+            { text: 'D1', x: 257, y: 197 }
+          ]
+        },
+        {
+          id: '1F-D2', shortLabel: '1F D2', name: '1층 D2구역', grade: 'NORMAL', floor: '1F', rows: 6, cols: 8,
+          paths: [
+            'M 286 202 L 282 198 L 254 226 L 286 258 Z',
+            'M 281 262 L 250 231 L 246 235 L 246 268 L 261 283 Z'
+          ],
+          labels: [
+            { text: 'D2', x: 274, y: 230 },
+            { text: 'D2', x: 260, y: 257, countY: 267 }
+          ]
+        },
+
+        // 1F 휠체어석 (B1 상단, D1 상단 민트 영역)
+        {
+          id: 'W1', shortLabel: '휠체어 B1', name: '1층 휠체어석(B1)', grade: 'WHEEL', floor: '1F', rows: 1, cols: 4,
+          paths: ['M 98 123 L 103 118 L 114 129 L 114 139 Z'],
+          labels: []
+        },
+        {
+          id: 'W2', shortLabel: '휠체어 D1', name: '1층 휠체어석(D1)', grade: 'WHEEL', floor: '1F', rows: 1, cols: 4,
+          paths: ['M 262 123 L 257 118 L 246 129 L 246 139 Z'],
+          labels: []
+        },
+
+        // 2F 일반석 (A2~A4, C1~C3, E2~E4)
+        {
+          id: '2F-A2', shortLabel: '2F A2', name: '2층 A2구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 14 126 L 66 126 L 66 166 L 14 166 Z'],
+          labels: [{ text: 'A2', x: 40, y: 144, countY: 156 }]
+        },
+        {
+          id: '2F-A3', shortLabel: '2F A3', name: '2층 A3구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 14 171 L 66 171 L 66 211 L 14 211 Z'],
+          labels: [{ text: 'A3', x: 40, y: 189, countY: 201 }]
+        },
+        {
+          id: '2F-A4', shortLabel: '2F A4', name: '2층 A4구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 14 216 L 66 216 L 66 258 L 32 258 L 14 240 Z'],
+          labels: [{ text: 'A4', x: 42, y: 234, countY: 246 }]
+        },
+        {
+          id: '2F-C1', shortLabel: '2F C1', name: '2층 C1구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 9,
+          paths: ['M 103 306 L 116 319 L 151 319 L 151 353 L 116 353 L 86 323 Z'],
+          labels: [{ text: 'C1', x: 125, y: 334, countY: 345 }]
+        },
+        {
+          id: '2F-C2', shortLabel: '2F C2', name: '2층 C2구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 9,
+          paths: ['M 156 319 L 204 319 L 204 348 L 156 348 Z'],
+          labels: [{ text: 'C2', x: 180, y: 332, countY: 343 }]
+        },
+        {
+          id: '2F-C3', shortLabel: '2F C3', name: '2층 C3구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 9,
+          paths: ['M 257 306 L 244 319 L 209 319 L 209 353 L 244 353 L 274 323 Z'],
+          labels: [{ text: 'C3', x: 235, y: 334, countY: 345 }]
+        },
+        {
+          id: '2F-E2', shortLabel: '2F E2', name: '2층 E2구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 294 126 L 346 126 L 346 166 L 294 166 Z'],
+          labels: [{ text: 'E2', x: 320, y: 144, countY: 156 }]
+        },
+        {
+          id: '2F-E3', shortLabel: '2F E3', name: '2층 E3구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 294 171 L 346 171 L 346 211 L 294 211 Z'],
+          labels: [{ text: 'E3', x: 320, y: 189, countY: 201 }]
+        },
+        {
+          id: '2F-E4', shortLabel: '2F E4', name: '2층 E4구역', grade: 'NORMAL', floor: '2F', rows: 6, cols: 8,
+          paths: ['M 294 216 L 346 216 L 346 240 L 328 258 L 294 258 Z'],
+          labels: [{ text: 'E4', x: 318, y: 234, countY: 246 }]
+        }
+      ]
+    };
+
+    // 최신 쿠팡플레이 티켓 결제 정책 반영 (개인 신용/체크카드 & 쿠페이 전용, 무통장·계좌이체 불가)
+    const PAYMENT_CONFIG = {
+      coupayCards: [
+        { id: 'hyundai', name: '현대카드 ZERO',   num: '4578-****-1234', type: '신용', tag: '기본 결제수단' },
+        { id: 'shinhan', name: '신한 Deep Dream', num: '5321-****-5678', type: '체크', tag: '본인 명의' },
+        { id: 'kb',      name: 'KB국민 노리2',    num: '4023-****-9012', type: '체크', tag: '본인 명의' }
+      ],
+      cardCompanies: [
+        { id: '현대카드',     label: '현대카드' },
+        { id: '삼성카드',     label: '삼성카드' },
+        { id: '신한카드',     label: '신한카드' },
+        { id: 'KB국민카드',   label: 'KB국민' },
+        { id: 'BC카드(토스·카카오)', label: 'BC(토스/카뱅)' },
+        { id: '우리카드',     label: '우리카드' },
+        { id: '하나카드',     label: '하나카드' },
+        { id: '롯데카드',     label: '롯데카드' },
+        { id: 'NH농협카드',   label: 'NH농협' }
       ]
     };
 
@@ -586,17 +737,24 @@
       // Step 4 좌석 선택
       seatMode: 'direct',     // 'direct' | 'auto'
       activeZoneId: null,
+      zoneListFilter: 'ALL',  // 'ALL' | 'FLOOR' | '1F' | '2F'
       selectedGradeForAuto: 'VIP',
       seatsByZone: {},
       selectedSeats: [],
-      holdRemainingSec: 480,  // 8분
+      holdRemainingSec: 480,
       iseonjwaCount: 0,
       cancelDropCount: 0,
 
-      // Step 5 결제 & 쿠페이 키패드
+      // Step 5 결제 & 쿠페이 / 앱카드 결제
       agreedPaymentTerms: false,
-      paymentMethod: 'coupay',
+      agreeSubTerms: { refund: false, privacy: false, antiScalp: false },
+      paymentMethod: 'coupay',         // 'coupay' | 'card'
+      selectedCoupayCardId: 'hyundai', // 사전 등록 쿠페이 카드 ID
+      selectedCardCompany: '',         // 일반 신용/체크카드 선택 카드사
+      cardInstallment: '0',            // '0'(일시불) | '2' | '3'
+      coupayAuthMode: 'pin',           // 'pin'(6자리 랜덤 키패드) | 'bio'(원터치 생체인증)
       pinInput: '',
+      isPayingLock: false,
 
       // 정밀 구간별 타이밍 기록
       metrics: {
@@ -762,7 +920,6 @@
       const headerNick = $('#headerNicknameText');
       if (headerNick) headerNick.textContent = display;
 
-      // Step 1 화면에 표시된 닉네임 배지도 실시간 갱신
       const mainNick = $('#mainScreenNicknameText');
       if (mainNick) mainNick.textContent = display;
     }
@@ -821,7 +978,6 @@
         showToast(`${finalNick}님, 환영합니다! 실전 연습을 시작해 보세요.`, 'success');
       } else {
         showToast(`닉네임이 '${finalNick}'(으)로 변경되었습니다.`, 'info');
-        // 현재 Step 화면에 닉네임이 포함되어 있다면 즉시 갱신
         if (state.step === 1) renderStep1();
         else if (state.step === 2) enterStep2SessionSelect();
         else if (state.step === 5) enterStep5Payment();
@@ -1064,7 +1220,6 @@
         resetSimulation(false);
       };
 
-      // 기록 모달
       $('#btnOpenHistory').onclick = () => {
         SoundFX.click();
         renderHistoryModal();
@@ -1084,7 +1239,6 @@
         showToast('저장된 모든 기록을 삭제했습니다.', 'info');
       };
 
-      // 쿠페이 키패드 닫기
       $('#btnCloseKeypad').onclick = () => {
         SoundFX.click();
         $('#keypadOverlay').classList.add('hidden');
@@ -1120,13 +1274,20 @@
       state.captchaConsecutiveWrong = 0;
       state.selectedSeats = [];
       state.activeZoneId = null;
+      state.zoneListFilter = 'ALL';
       state.seatMode = 'direct';
       state.holdRemainingSec = 480;
       state.iseonjwaCount = 0;
       state.cancelDropCount = 0;
       state.agreedPaymentTerms = false;
+      state.agreeSubTerms = { refund: false, privacy: false, antiScalp: false };
       state.paymentMethod = 'coupay';
+      state.selectedCoupayCardId = 'hyundai';
+      state.selectedCardCompany = '';
+      state.cardInstallment = '0';
+      state.coupayAuthMode = 'pin';
       state.pinInput = '';
+      state.isPayingLock = false;
 
       state.metrics = {
         reactionMs: null,
@@ -1163,7 +1324,7 @@
     }
 
     /* =========================================================================
-       9. STEP 1: 공연 상세 및 오픈 대기 (밀리초 서버 시계 & 부정 출발 감지/리셋)
+       9. STEP 1: 공연 상세 및 오픈 대기 (밀리초 서버 시계 & 연타 안전 처리)
        ========================================================================= */
     function renderStep1() {
       state.step = 1;
@@ -1344,7 +1505,6 @@
           state.step1EnteredNext = true;
           SoundFX.open();
           clearAllTimers();
-          // 취켓팅 모드: 2회차(2/20 토) 기준 진입 (보안문자 ON 시 안심예매 먼저 실행)
           state.selectedSessionId = CONCERT_INFO.sessions[1].id;
           state.metrics.reactionMs = null;
           state.metrics.step2Duration = 0;
@@ -1375,7 +1535,6 @@
         return;
       }
 
-      // 카운트다운 진행 중 / 오픈 완료 상태에서는 동일 버튼 DOM을 유지하여 길게 누르기·연타 시 오작동 방지
       footer.innerHTML = `
         <button id="btnStep1Main" type="button" class="open-action-btn w-full py-3.5 rounded-xl font-bold text-[15px] transition"></button>
       `;
@@ -1387,14 +1546,12 @@
         if (state.step !== 1) return;
         const now = performance.now();
 
-        // rAF 프레임 직전(0.000초 직후) 초근접 클릭도 정상 오픈으로 즉시 인정
         if (!state.isTicketOpen && state.countdownRunning && now >= state.openTargetPerf) {
           state.isTicketOpen = true;
           state.countdownRunning = false;
           updateStep1MainButtonVisual();
         }
 
-        // 오픈 전 클릭·연타·길게 누르기 해제: 카운트다운 초기화 절대 없이 비차단 피드백만 간헐 표시
         if (!state.isTicketOpen) {
           if (now - state._lastPreClickToastAt > 900) {
             state._lastPreClickToastAt = now;
@@ -1403,7 +1560,6 @@
           return;
         }
 
-        // 연타로 인한 중복 진입(더블 클릭 버그) 방지 잠금
         if (state.step1EnteredNext) return;
         state.step1EnteredNext = true;
 
@@ -1476,7 +1632,6 @@
               slot.innerHTML = `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-extrabold">NOW OPEN</span>`;
             }
             SoundFX.open();
-            // 버튼 DOM을 재생성하지 않고 스타일·텍스트만 전환해 누르고 있는 상태에서도 매끄럽게 동작
             updateStep1MainButtonVisual();
           } else {
             const sec = Math.floor(remainMs / 1000);
@@ -1526,14 +1681,12 @@
       content.scrollTop = 0;
       content.innerHTML = `
         <div class="p-4 space-y-4 step-enter pb-6">
-          <!-- 공연 요약 헤더 -->
           <div class="p-3.5 rounded-2xl bg-[#151922] border border-[#252B3B]">
             <div class="text-[11px] font-bold text-[#00A7F6]">${CONCERT_INFO.subtitle}</div>
             <div class="text-sm font-extrabold text-white mt-0.5">${CONCERT_INFO.title}</div>
             <div class="text-xs text-gray-400 mt-1">📍 ${CONCERT_INFO.venue} · ${CONCERT_INFO.dateRange}</div>
           </div>
 
-          <!-- 회차 선택 영역 -->
           <div class="space-y-2">
             <div class="flex items-center justify-between px-1">
               <h2 class="text-sm font-bold text-white">관람 회차를 선택해 주세요</h2>
@@ -1567,7 +1720,6 @@
             </div>
           </div>
 
-          <!-- 와우회원 본인 확인 및 부정 예매 방지 동의 -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-xs font-extrabold text-white">예매자 본인 확인 및 유의사항</h3>
@@ -1589,7 +1741,6 @@
         </div>
       `;
 
-      // 회차 버튼 선택 이벤트
       $$('.session-btn').forEach((btn) => {
         btn.onclick = () => {
           SoundFX.click();
@@ -1598,7 +1749,6 @@
         };
       });
 
-      // 필수 동의 체크박스 이벤트
       $('#chkStep2Agree').onchange = (e) => {
         SoundFX.click();
         state.agreedTerms = e.target.checked;
@@ -1638,7 +1788,6 @@
       const react = state.metrics.reactionMs || 0;
       const nickSafe = escapeHtml(state.nickname || '게스트');
 
-      // 약 5% 확률로 대기 순번 0번(즉시 입장), 95% 확률로 1 ~ 50,000 균등 랜덤 배정
       const isInstantZero = Math.random() < 0.05;
       state.queueInitial = isInstantZero ? 0 : randInt(1, 50000);
       state.queueCurrent = state.queueInitial;
@@ -1731,7 +1880,6 @@
         }
       };
 
-      // 0번 당첨 시 0.5초 연출 후 즉시 다음 단계로 이동
       if (isInstantZero) {
         showToast('🎉 대기 순번 0번 당첨! 대기 없이 즉시 입장합니다.', 'success');
         state.timers.queueZeroTimeout = setTimeout(() => {
@@ -1741,7 +1889,6 @@
         return;
       }
 
-      // 1 ~ 50,000번일 경우 순번 비례(1.2초 ~ 4.8초)로 빠르고 자연스럽게 0까지 감소
       const startTime = performance.now();
       state.timers.queueInterval = setInterval(() => {
         if (state.step !== 3) {
@@ -1782,7 +1929,6 @@
        11-B. STEP 3.5: 안심예매 보안문자 입력 (대기열 통과 직후 실행)
        ========================================================================= */
     function generateCaptchaCode() {
-      // 혼동되는 I, O 제외한 영문 대문자 24자 중 무작위 6글자
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
       let result = '';
       for (let i = 0; i < 6; i++) {
@@ -1803,7 +1949,6 @@
       canvas.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      // 1) 다크 블루/슬레이트 그라데이션 배경
       const bgGrad = ctx.createLinearGradient(0, 0, W, H);
       bgGrad.addColorStop(0, '#0C1426');
       bgGrad.addColorStop(0.5, '#162442');
@@ -1811,14 +1956,12 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // 은은한 스포트라이트 글로우
       const glow = ctx.createRadialGradient(W * 0.5, H * 0.5, 6, W * 0.5, H * 0.5, W * 0.65);
       glow.addColorStop(0, 'rgba(0, 167, 246, 0.22)');
       glow.addColorStop(1, 'rgba(0, 167, 246, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, W, H);
 
-      // 2) 배경 간섭선 (곡선 및 직선)
       for (let i = 0; i < 6; i++) {
         ctx.beginPath();
         ctx.strokeStyle = i % 2 === 0
@@ -1834,14 +1977,13 @@
         ctx.stroke();
       }
 
-      // 3) 6자리 영문 대문자 왜곡 렌더링 (개별 크기·회전·위치 변화)
       const palette = ['#F8FAFC', '#7DD3FC', '#E0F2FE', '#C4B5FD', '#BAE6FD', '#FFFFFF'];
       const slotW = (W - 28) / 6;
 
       for (let i = 0; i < code.length; i++) {
         const ch = code[i];
         const fontSize = randInt(28, 34);
-        const angle = (Math.random() * 0.52) - 0.26; // 약 -15deg ~ +15deg
+        const angle = (Math.random() * 0.52) - 0.26;
         const x = 18 + i * slotW + slotW * 0.45 + (Math.random() * 5 - 2.5);
         const y = H * 0.54 + (Math.random() * 12 - 6);
 
@@ -1852,7 +1994,6 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
-        // 미세한 외곽선 + 밝은 본체로 실제 보안문자 질감 구현
         ctx.lineWidth = 1.4;
         ctx.strokeStyle = 'rgba(11, 13, 18, 0.75)';
         ctx.strokeText(ch, 0, 0);
@@ -1862,7 +2003,6 @@
         ctx.restore();
       }
 
-      // 4) 전경 간섭선 2개 + 노이즈 점 65개
       for (let i = 0; i < 2; i++) {
         ctx.beginPath();
         ctx.strokeStyle = 'rgba(0, 167, 246, 0.34)';
@@ -1933,7 +2073,6 @@
       content.innerHTML = `
         <div class="h-full flex flex-col justify-center px-4 py-6 step-enter">
           <div class="rounded-3xl bg-[#151922] border border-[#283044] p-5 shadow-2xl space-y-4">
-            <!-- 상단 타이틀 영역 -->
             <div class="flex items-start gap-3">
               <div class="w-10 h-10 rounded-2xl bg-[#00A7F6]/15 border border-[#00A7F6]/35 flex items-center justify-center text-xl shrink-0">
                 🛡️
@@ -1948,7 +2087,6 @@
               </div>
             </div>
 
-            <!-- 캔버스 캡차 이미지 + 새로고침 / 음성 듣기 버튼 -->
             <div class="flex items-stretch gap-2">
               <div class="flex-1 rounded-2xl overflow-hidden border border-[#2C354C] bg-[#0C1426] flex items-center justify-center p-1 shadow-inner">
                 <canvas id="captchaCanvas" class="w-full h-[76px] rounded-xl block"></canvas>
@@ -1965,7 +2103,6 @@
               </div>
             </div>
 
-            <!-- 보안문자 입력창 -->
             <div>
               <div id="captchaInputWrap" class="relative">
                 <input
@@ -1982,7 +2119,6 @@
               <p id="captchaErrorMsg" class="text-xs text-red-400 font-semibold mt-2 min-h-[18px] text-center"></p>
             </div>
 
-            <!-- 실전 안내 -->
             <div class="px-3 py-2.5 rounded-xl bg-[#0E1118] border border-[#22283A] flex items-center justify-between text-[11px] text-gray-400">
               <span>Enter 키로 즉시 제출</span>
               <span>3회 오답 시 새 문자 자동 발급</span>
@@ -1997,14 +2133,12 @@
         </button>
       `;
 
-      // 캔버스 렌더링 및 자동 포커스
       renderCaptchaCanvas($('#captchaCanvas'), state.captchaCode);
       const inputEl = $('#captchaInput');
       setTimeout(() => {
         if (inputEl) inputEl.focus();
       }, 50);
 
-      // 소문자 입력 시 자동 대문자 변환 (영문자 외 자동 필터링)
       inputEl.addEventListener('input', () => {
         const cleaned = inputEl.value.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 6);
         if (inputEl.value !== cleaned) inputEl.value = cleaned;
@@ -2063,7 +2197,6 @@
         return;
       }
 
-      // 오답 처리: 흔들림 + 경고음 + 빨간색 메시지 + 입력 초기화 & 재포커스
       state.captchaConsecutiveWrong += 1;
       state.metrics.captchaWrongAttempts += 1;
       SoundFX.error();
@@ -2104,8 +2237,8 @@
       state.seatsByZone = {};
       CONCERT_INFO.zones.forEach((zone) => {
         const seats = [];
-        const isCenter = zone.id === 'A2' || zone.id === 'B2' || zone.id === 'B3';
-        const zoneBias = (zone.grade === 'VIP' ? 0.10 : zone.grade === 'R' ? 0.02 : -0.08) + (isCenter ? 0.04 : 0);
+        const isHotCenter = zone.id === 'F1' || zone.id === 'F2' || zone.id === 'F3' || zone.id === 'F4' || zone.id === '1F-C2';
+        const zoneBias = (zone.grade === 'VIP' ? 0.11 : zone.floor === '1F' ? 0.03 : -0.08) + (isHotCenter ? 0.04 : 0);
         const zoneSoldProb = isCancel ? 1.0 : Math.min(0.95, Math.max(0.1, baseSoldProb + zoneBias));
 
         for (let r = 1; r <= zone.rows; r++) {
@@ -2159,7 +2292,6 @@
     function startStep4Timers() {
       const diff = DIFFICULTY_CFG[state.settings.difficulty];
 
-      // 8분 좌석 선점 타이머
       state.timers.holdInterval = setInterval(() => {
         state.holdRemainingSec -= 1;
         const timerEl = $('#holdTimerDisplay');
@@ -2187,7 +2319,7 @@
       if (state.step !== 4) return;
       const availablePool = [];
       CONCERT_INFO.zones.forEach((z) => {
-        const weight = z.grade === 'VIP' ? 3 : z.grade === 'R' ? 2 : 1;
+        const weight = z.grade === 'VIP' ? 3 : z.floor === '1F' ? 2 : 1;
         state.seatsByZone[z.id].forEach((seat) => {
           if (seat.status === 'available') {
             for (let w = 0; w < weight; w++) {
@@ -2323,7 +2455,7 @@
           SoundFX.click();
           if (state.activeZoneId) {
             state.activeZoneId = null;
-            renderStep4Body();
+            updateStep4DynamicUI();
           } else {
             resetSimulation(false);
           }
@@ -2347,75 +2479,72 @@
 
     function renderStep4Body() {
       const content = $('#appContent');
-      const isDirect = state.seatMode === 'direct';
       const session = CONCERT_INFO.sessions.find((s) => s.id === state.selectedSessionId) || CONCERT_INFO.sessions[0];
 
+      content.scrollTop = 0;
       content.innerHTML = `
-        <div class="p-3.5 space-y-3 step-enter">
-          <!-- 선택 회차 & 올림픽홀 요약 바 -->
-          <div class="flex items-center justify-between gap-2 bg-[#151922] px-3 py-2.5 rounded-xl border border-[#252B3B]">
+        <div class="p-3.5 space-y-3 step-enter pb-6">
+          <!-- 선택 회차 & 매수 미니 바 -->
+          <div class="px-3.5 py-2.5 rounded-xl bg-[#151922] border border-[#252B3B] flex items-center justify-between gap-2 text-xs">
             <div class="min-w-0">
-              <div class="text-[11px] text-gray-200 truncate">
-                <span class="font-bold text-white">${session.dateLabel}</span> ${session.timeLabel}
-              </div>
-              <div class="text-[10px] text-gray-400 truncate mt-0.5">📍 ${CONCERT_INFO.venue}</div>
+              <div class="font-bold text-white truncate">${session.dateLabel} ${session.timeLabel}</div>
+              <div class="text-[10px] text-gray-400 truncate">${CONCERT_INFO.venue}</div>
             </div>
-            <div class="text-xs font-extrabold shrink-0">
-              <span class="text-gray-400">선택</span>
-              <span id="selectedQtyCounter" class="text-[#00A7F6] tabular-nums ml-1">${state.selectedSeats.length} / ${state.settings.qty}매</span>
-            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-md bg-[#00A7F6]/15 border border-[#00A7F6]/35 text-[#00A7F6] font-extrabold text-[11px]">
+              ${state.settings.qty}매 선택
+            </span>
           </div>
 
-          <!-- 직접 선택 vs 자동 배정 탭 -->
-          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#151922] border border-[#252B3B]">
-            <button id="tabDirectSeat" class="py-2 rounded-lg text-xs font-bold transition ${isDirect ? 'bg-[#0074E9] text-white shadow' : 'text-gray-400 hover:text-white'}">
-              직접 선택 (구역/좌석)
-            </button>
-            <button id="tabAutoSeat" class="py-2 rounded-lg text-xs font-bold transition ${!isDirect ? 'bg-[#0074E9] text-white shadow' : 'text-gray-400 hover:text-white'}">
-              자동 배정 (빠른 선점)
-            </button>
+          <!-- 직접 선택 / 자동 배정 탭 -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#151922] border border-[#252B3B] text-xs">
+            <button data-seat-mode="direct" class="seat-mode-tab py-2 rounded-lg font-bold transition ${
+              state.seatMode === 'direct'
+                ? 'bg-[#0074E9] text-white shadow'
+                : 'text-gray-400 hover:text-gray-200'
+            }">직접 좌석 선택</button>
+            <button data-seat-mode="auto" class="seat-mode-tab py-2 rounded-lg font-bold transition ${
+              state.seatMode === 'auto'
+                ? 'bg-[#0074E9] text-white shadow'
+                : 'text-gray-400 hover:text-gray-200'
+            }">자동 배정</button>
           </div>
 
-          <div id="seatMainArea"></div>
+          <!-- 동적 구역맵 / 구역 상세 / 자동 배정 뷰 컨테이너 -->
+          <div id="seatViewContainer"></div>
         </div>
       `;
 
-      $('#tabDirectSeat').onclick = () => {
-        SoundFX.click();
-        state.seatMode = 'direct';
-        renderStep4Body();
-        renderStep4Footer();
-      };
-      $('#tabAutoSeat').onclick = () => {
-        SoundFX.click();
-        state.seatMode = 'auto';
-        state.activeZoneId = null;
-        renderStep4Body();
-        renderStep4Footer();
-      };
+      $$('.seat-mode-tab').forEach((btn) => {
+        btn.onclick = () => {
+          const nextMode = btn.dataset.seatMode;
+          if (state.seatMode === nextMode) return;
+          SoundFX.click();
+          state.seatMode = nextMode;
+          state.activeZoneId = null;
+          state.selectedSeats = [];
+          renderStep4Body();
+        };
+      });
 
       updateStep4DynamicUI();
     }
 
     function updateStep4DynamicUI() {
       if (state.step !== 4) return;
-      const qtyEl = $('#selectedQtyCounter');
-      if (qtyEl) qtyEl.textContent = `${state.selectedSeats.length} / ${state.settings.qty}매`;
-
-      const area = $('#seatMainArea');
-      if (!area) return;
+      const container = $('#seatViewContainer');
+      if (!container) return;
 
       if (state.seatMode === 'auto') {
-        renderAutoAssignView(area);
+        renderAutoAssignView(container);
       } else if (state.activeZoneId) {
-        renderZoneDetailSeats(area, state.activeZoneId);
+        renderZoneDetailSeats(container, state.activeZoneId);
       } else {
-        renderArenaZoneMap(area);
+        renderArenaZoneMap(container);
       }
       renderStep4Footer();
     }
 
-    // 4-A. 서울 올림픽공원 올림픽홀 인터랙티브 SVG 배치도
+    // 4-A. 첨부 배치도 기반 올림픽홀 인터랙티브 SVG 구역맵
     function renderArenaZoneMap(container) {
       const totalAvail = getTotalAvailableCount();
 
@@ -2424,72 +2553,132 @@
         const hasHotCancel = state.seatsByZone[z.id].some((s) => s.status === 'cancel_hot');
         const gradeColor = CONCERT_INFO.grades[z.grade].hex;
         const cls = cnt === 0 ? 'zone-shape sold-out' : hasHotCancel ? 'zone-shape cancel-hot' : 'zone-shape';
+        const fillCol = cnt > 0 ? gradeColor : '#1E2433';
+        const fillOp = cnt > 0 ? (hasHotCancel ? '1' : '0.88') : '1';
+        const strokeCol = hasHotCancel ? '#38BDF8' : cnt > 0 ? '#FFFFFF' : '#2C3448';
+        const strokeOp = hasHotCancel ? '1' : cnt > 0 ? '0.28' : '1';
 
-        return `
-          <g class="zone-group" data-zone-id="${z.id}">
-            <rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="8"
-              fill="${cnt > 0 ? gradeColor : '#1D2230'}"
-              fill-opacity="${cnt > 0 ? (hasHotCancel ? '0.96' : '0.72') : '1'}"
-              stroke="${cnt > 0 ? '#FFFFFF' : '#2B3245'}"
-              stroke-opacity="${cnt > 0 ? '0.3' : '1'}"
-              stroke-width="1.2"
-              class="${cls}" />
-            <text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 - 4}" text-anchor="middle" fill="${cnt > 0 ? '#FFFFFF' : '#6B7280'}" font-size="11.5" font-weight="800" pointer-events="none">${z.id}</text>
-            <text x="${z.x + z.w / 2}" y="${z.y + z.h / 2 + 11}" text-anchor="middle" fill="${hasHotCancel ? '#7DD3FC' : cnt > 0 ? '#E5E7EB' : '#4B5563'}" font-size="10" font-weight="700" pointer-events="none">${cnt > 0 ? cnt + '석' : '매진'}</text>
-          </g>
-        `;
+        const pathTags = z.paths.map((d) => `
+          <path d="${d}" fill="${fillCol}" fill-opacity="${fillOp}" stroke="${strokeCol}" stroke-opacity="${strokeOp}" stroke-width="1" class="${cls}" />
+        `).join('');
+
+        const labelTags = z.labels.map((lbl) => {
+          const isSmall = z.floor === '1F' && !z.id.startsWith('F');
+          const fontSize = isSmall ? '9.5' : '11';
+          const countTag = typeof lbl.countY === 'number'
+            ? `<text x="${lbl.x}" y="${lbl.countY}" text-anchor="middle" fill="${hasHotCancel ? '#7DD3FC' : cnt > 0 ? '#E5E7EB' : '#4B5563'}" font-size="7.5" font-weight="700" pointer-events="none">${cnt > 0 ? cnt + '석' : '매진'}</text>`
+            : '';
+          return `
+            <text x="${lbl.x}" y="${lbl.y}" text-anchor="middle" fill="${cnt > 0 ? '#FFFFFF' : '#64748B'}" font-size="${fontSize}" font-weight="800" pointer-events="none">${lbl.text}</text>
+            ${countTag}
+          `;
+        }).join('');
+
+        return `<g class="zone-group" data-zone-id="${z.id}"><title>${z.name} (${cnt > 0 ? cnt + '석' : '매진'})</title>${pathTags}${labelTags}</g>`;
       }).join('');
+
+      const filterTabs = [
+        { id: 'ALL', label: '전체' },
+        { id: 'FLOOR', label: 'FLOOR(VIP)' },
+        { id: '1F', label: '1층' },
+        { id: '2F', label: '2층' }
+      ];
+
+      const filteredZones = CONCERT_INFO.zones.filter((z) => {
+        if (state.zoneListFilter === 'ALL') return true;
+        return z.floor === state.zoneListFilter;
+      });
 
       container.innerHTML = `
         <div class="space-y-3">
           <div class="bg-[#121620] border border-[#242B3D] rounded-2xl p-3">
             <div class="flex items-center justify-between mb-2">
-              <span class="text-[11px] font-bold text-gray-300">올림픽홀 구역을 선택하세요 (F5 재조회)</span>
+              <span class="text-[11px] font-bold text-gray-300">원하는 구역을 선택하세요 (F5 재조회)</span>
               <span class="text-[11px] font-bold tabular-nums ${totalAvail > 0 ? 'text-[#00A7F6]' : 'text-red-400'}">총 잔여 ${totalAvail}석</span>
             </div>
 
-            <svg viewBox="0 0 340 352" class="w-full h-auto block select-none">
-              <rect x="75" y="8" width="190" height="34" rx="8" fill="#1C2338" stroke="#00A7F6" stroke-opacity="0.6" stroke-width="1.5" />
-              <rect x="145" y="42" width="50" height="20" rx="4" fill="#1C2338" stroke="#00A7F6" stroke-opacity="0.45" stroke-width="1.2" />
-              <text x="170" y="30" text-anchor="middle" fill="#38BDF8" font-size="13" font-weight="900" letter-spacing="3">STAGE</text>
+            <svg viewBox="0 0 360 364" class="w-full h-auto block select-none">
+              <!-- FLOOR 연보라 배경 컨테이너 -->
+              <rect x="124" y="84" width="112" height="196" rx="6" fill="#A855F7" fill-opacity="0.11" stroke="#A855F7" stroke-opacity="0.22" stroke-width="1" />
 
-              <text x="170" y="77" text-anchor="middle" fill="#C084FC" font-size="9.5" font-weight="800" letter-spacing="1.2">1F FLOOR · VIP석 (A1~A3)</text>
-              <path d="M 20 166 Q 170 182 320 166" fill="none" stroke="#2D354D" stroke-width="1.3" stroke-dasharray="4 3" />
-              <text x="170" y="182" text-anchor="middle" fill="#7DD3FC" font-size="9.5" font-weight="800" letter-spacing="1.2">2F 지정석 · R석(B1~B4) / S석(C1~C3)</text>
+              <!-- 돌출 링 무대 및 중앙 원형 스테이지 -->
+              <path d="M 133 84 A 47 47 0 1 0 227 84" fill="none" stroke="#9162D9" stroke-width="9.5" />
+              <circle cx="180" cy="161" r="17" fill="#9162D9" />
 
+              <!-- 상단 메인 STAGE -->
+              <rect x="92" y="14" width="176" height="70" rx="3" fill="#9162D9" />
+              <text x="180" y="57" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="900" letter-spacing="1.5">STAGE</text>
+
+              <!-- FLOOR 하단 CONSOLE & FLOOR 라벨 -->
+              <rect x="133" y="246" width="94" height="15" rx="2" fill="#6C9BD2" />
+              <text x="180" y="256.5" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800" letter-spacing="0.5">CONSOLE</text>
+              <text x="180" y="273" text-anchor="middle" fill="#94A3B8" font-size="8" font-weight="800" letter-spacing="0.8">FLOOR</text>
+
+              <!-- 좌우 2F / 1F 층수 배지 -->
+              <g pointer-events="none">
+                <circle cx="28" cy="110" r="9.5" fill="#6C9BD2" />
+                <text x="28" y="113" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800">2F</text>
+
+                <circle cx="88" cy="110" r="9.5" fill="#6C9BD2" />
+                <text x="88" y="113" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800">1F</text>
+
+                <circle cx="272" cy="110" r="9.5" fill="#6C9BD2" />
+                <text x="272" y="113" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800">1F</text>
+
+                <circle cx="332" cy="110" r="9.5" fill="#6C9BD2" />
+                <text x="332" y="113" text-anchor="middle" fill="#FFFFFF" font-size="8.5" font-weight="800">2F</text>
+              </g>
+
+              <!-- 인터랙티브 구역들 (F1~F4, 1F B/C/D, 2F A/C/E, 휠체어석) -->
               ${svgZones}
             </svg>
 
-            <div class="flex flex-wrap items-center justify-center gap-3 mt-2 pt-2 border-t border-[#1E2434] text-[10px] text-gray-400">
-              ${Object.entries(CONCERT_INFO.grades).map(([k, g]) => `
-                <span class="flex items-center gap-1">
-                  <span class="w-2.5 h-2.5 rounded-sm" style="background:${g.hex}"></span>${k}석
-                </span>
-              `).join('')}
-              <span class="flex items-center gap-1">
-                <span class="w-2.5 h-2.5 rounded-sm bg-[#242A3A]"></span>매진
+            <!-- 범례 (이미지 동일: VIP석 / 일반석 / 휠체어석 / 매진) -->
+            <div class="flex flex-wrap items-center justify-center gap-3.5 mt-2 pt-2.5 border-t border-[#1E2434] text-[10.5px] text-gray-300 font-semibold">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:#B36AE2"></span>VIP석
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:#6E81CA"></span>일반석
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:#6EE7B7"></span>휠체어석
+              </span>
+              <span class="flex items-center gap-1.5 text-gray-400">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#242A3A]"></span>매진
               </span>
             </div>
           </div>
 
-          <!-- 구역별 잔여석 빠른 목록 -->
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-bold text-gray-400 px-1">실시간 구역별 잔여석</div>
-            <div class="grid grid-cols-1 gap-1.5">
-              ${CONCERT_INFO.zones.map((z) => {
+          <!-- 구역별 잔여석 빠른 목록 (층별 필터 + 2열 컴팩트 그리드) -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <span class="text-[11px] font-bold text-gray-400">실시간 구역별 잔여석</span>
+              <div class="flex items-center gap-1">
+                ${filterTabs.map((t) => {
+                  const active = state.zoneListFilter === t.id;
+                  return `
+                    <button data-zone-filter="${t.id}" class="zone-filter-btn px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                      active ? 'bg-[#0074E9] text-white' : 'bg-[#151922] text-gray-400 border border-[#252B3B] hover:text-white'
+                    }">${t.label}</button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              ${filteredZones.map((z) => {
                 const cnt = getZoneAvailableCount(z.id);
                 const hasHot = state.seatsByZone[z.id].some((s) => s.status === 'cancel_hot');
                 const g = CONCERT_INFO.grades[z.grade];
                 return `
-                  <button data-zone-id="${z.id}" class="zone-list-btn btn-press w-full px-3.5 py-2.5 rounded-xl bg-[#151922] hover:bg-[#1D2332] border ${hasHot ? 'border-[#00A7F6] cancel-pulse' : 'border-[#252B3B]'} flex items-center justify-between transition">
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-2.5 h-2.5 rounded-full" style="background:${cnt > 0 ? g.color : '#374151'}"></span>
-                      <span class="text-xs font-bold ${cnt > 0 ? 'text-white' : 'text-gray-500'}">${z.name}</span>
-                      <span class="text-[10px] text-gray-400">${formatMoney(g.price)}</span>
-                      ${hasHot ? '<span class="px-1.5 py-0.5 rounded bg-[#00A7F6]/20 text-[#00A7F6] text-[10px] font-extrabold">취소표!</span>' : ''}
+                  <button data-zone-id="${z.id}" class="zone-list-btn btn-press w-full px-2.5 py-2 rounded-xl bg-[#151922] hover:bg-[#1D2332] border ${hasHot ? 'border-[#00A7F6] cancel-pulse' : 'border-[#252B3B]'} flex items-center justify-between gap-1.5 transition">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-2 h-2 rounded-full shrink-0" style="background:${cnt > 0 ? g.color : '#374151'}"></span>
+                      <span class="text-[11px] font-bold truncate ${cnt > 0 ? 'text-white' : 'text-gray-500'}">${z.name}</span>
                     </div>
-                    <span class="text-xs font-extrabold tabular-nums ${cnt > 0 ? 'text-[#00A7F6]' : 'text-gray-600'}">
-                      ${cnt > 0 ? cnt + '석 ›' : '매진'}
+                    <span class="text-[11px] font-extrabold tabular-nums shrink-0 ${hasHot ? 'text-[#38BDF8]' : cnt > 0 ? 'text-[#00A7F6]' : 'text-gray-600'}">
+                      ${cnt > 0 ? cnt + '석' : '매진'}
                     </span>
                   </button>
                 `;
@@ -2512,6 +2701,14 @@
       container.querySelectorAll('.zone-group, .zone-list-btn').forEach((el) => {
         el.onclick = () => openZone(el.dataset.zoneId);
       });
+
+      container.querySelectorAll('.zone-filter-btn').forEach((btn) => {
+        btn.onclick = () => {
+          SoundFX.click();
+          state.zoneListFilter = btn.dataset.zoneFilter;
+          renderArenaZoneMap(container);
+        };
+      });
     }
 
     // 4-B. 선택 구역 개별 좌석 그리드 확대 뷰
@@ -2533,7 +2730,7 @@
                 ? 'bg-sky-500/20 text-sky-300 border-[#00A7F6] animate-pulse'
                 : 'bg-[#151922] text-gray-400 border-[#262D40] hover:text-white'
           }">
-            ${z.id} (${cnt})
+            ${z.shortLabel || z.id} (${cnt})
           </button>
         `;
       }).join('');
@@ -2640,7 +2837,6 @@
         };
       });
 
-      // 개별 좌석 클릭 처리 (클릭 시에도 확률적 이선좌 발생 가능)
       container.querySelectorAll('.seat-cell:not(:disabled)').forEach((btn) => {
         btn.onclick = () => {
           const seatId = btn.dataset.seatId;
@@ -2666,7 +2862,6 @@
             return;
           }
 
-          // 좌석 클릭 순간에도 난이도 비례 일정 확률로 즉시 '이선좌' 발생
           const diff = DIFFICULTY_CFG[state.settings.difficulty];
           if (Math.random() < diff.iseonjwaProb * 0.45) {
             seatObj.status = 'sold';
@@ -2749,9 +2944,10 @@
     function renderStep4Footer() {
       const footer = $('#appFooter');
       if (state.seatMode === 'auto') {
+        const autoGradeInfo = CONCERT_INFO.grades[state.selectedGradeForAuto] || CONCERT_INFO.grades.VIP;
         footer.innerHTML = `
           <button id="btnAttemptAuto" class="btn-press w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-[15px] shadow-lg shadow-sky-500/25">
-            ${state.selectedGradeForAuto}석 ${state.settings.qty}매 자동 배정 시도
+            ${autoGradeInfo.shortName} ${state.settings.qty}매 자동 배정 시도
           </button>
         `;
         $('#btnAttemptAuto').onclick = attemptAutoAssign;
@@ -2856,10 +3052,11 @@
 
       if (candidateSeats.length < qty) {
         SoundFX.error();
+        const gradeLabel = (CONCERT_INFO.grades[targetGrade] || {}).shortName || targetGrade;
         showModal({
           icon: '😥',
           title: '잔여 좌석이 부족합니다',
-          body: `${targetGrade}석에 요청하신 ${qty}매의 잔여석이 없습니다.\n다른 등급을 선택하거나 F5로 재조회해 보세요.`,
+          body: `${gradeLabel}에 요청하신 ${qty}매의 잔여석이 없습니다.\n다른 등급을 선택하거나 F5로 재조회해 보세요.`,
           buttonText: '확인',
           onConfirm: () => updateStep4DynamicUI()
         });
@@ -2899,10 +3096,45 @@
     }
 
     /* =========================================================================
-       13. STEP 5: 쿠페이 결제 (닉네임 표시 + 랜덤 6자리 보안 키패드, 아무 6자리 완료)
+       13. STEP 5: 최신 쿠팡플레이 결제 (쿠페이 등록 카드 / 일반 신용·체크카드 전용)
        ========================================================================= */
+    function getSelectedPaymentLabel() {
+      const instText = state.cardInstallment === '0' ? '일시불' : `${state.cardInstallment}개월`;
+      if (state.paymentMethod === 'coupay') {
+        const card = PAYMENT_CONFIG.coupayCards.find((c) => c.id === state.selectedCoupayCardId) || PAYMENT_CONFIG.coupayCards[0];
+        const authText = state.coupayAuthMode === 'bio' ? '원터치' : '비밀번호';
+        return `쿠페이(${authText}) · ${card.name} (${instText})`;
+      }
+      return `신용/체크카드 · ${state.selectedCardCompany || '미선택'} (${instText})`;
+    }
+
+    function startStep5HoldTimer() {
+      if (state.timers.holdInterval) clearInterval(state.timers.holdInterval);
+      state.timers.holdInterval = setInterval(() => {
+        if (state.step !== 5) {
+          clearInterval(state.timers.holdInterval);
+          state.timers.holdInterval = null;
+          return;
+        }
+        state.holdRemainingSec -= 1;
+        const timerEl = $('#payHoldTimerDisplay');
+        if (timerEl) {
+          timerEl.textContent = formatMinSec(state.holdRemainingSec);
+          if (state.holdRemainingSec <= 60) {
+            timerEl.classList.add('text-red-400', 'animate-pulse');
+          }
+        }
+        if (state.holdRemainingSec <= 0) {
+          $('#keypadOverlay').classList.add('hidden');
+          $('#modalOverlay').classList.add('hidden');
+          finishWithFailure('결제 제한 시간(좌석 선점 8분)이 초과되었습니다.');
+        }
+      }, 1000);
+    }
+
     function enterStep5Payment() {
       state.step = 5;
+      state.isPayingLock = false;
       if (!state.metrics.step5Start) state.metrics.step5Start = performance.now();
 
       const nickSafe = escapeHtml(state.nickname || '게스트');
@@ -2912,22 +3144,31 @@
       const grandTotal = ticketSum + feeSum;
 
       setHeader({
-        title: '쿠페이 결제하기',
+        title: '결제하기',
         showBack: false,
-        progressPct: 85,
-        rightHtml: `<span class="text-[11px] font-bold text-emerald-400">좌석 선점됨</span>`
+        progressPct: 86,
+        rightHtml: `
+          <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#151922] border border-[#283044]">
+            <span class="text-[10px] text-gray-400">결제제한</span>
+            <span id="payHoldTimerDisplay" class="text-xs font-extrabold font-mono tabular-nums text-[#00A7F6]">${formatMinSec(state.holdRemainingSec)}</span>
+          </div>
+        `
       });
+
+      startStep5HoldTimer();
 
       const content = $('#appContent');
       content.scrollTop = 0;
       content.innerHTML = `
-        <div class="p-4 space-y-4 step-enter pb-6">
-          <!-- 예매 공연 및 좌석 요약 -->
+        <div class="p-4 space-y-3.5 step-enter pb-6">
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#262D40] space-y-3">
-            <div>
-              <div class="text-[11px] font-bold text-[#00A7F6]">예매 공연 정보</div>
-              <div class="text-sm font-extrabold text-white mt-0.5">${CONCERT_INFO.title}</div>
-              <div class="text-xs text-gray-400 mt-1">${session.dateLabel} ${session.timeLabel} · ${CONCERT_INFO.venue}</div>
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-bold text-[#00A7F6]">선점된 좌석 정보</div>
+                <div class="text-sm font-extrabold text-white mt-0.5 truncate">${CONCERT_INFO.title}</div>
+                <div class="text-xs text-gray-400 mt-1">${session.dateLabel} ${session.timeLabel} · ${CONCERT_INFO.venue}</div>
+              </div>
+              <span class="shrink-0 px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/35 text-[10px] font-extrabold text-emerald-300">좌석 선점됨</span>
             </div>
 
             <div class="pt-3 border-t border-[#242A3B] space-y-1.5">
@@ -2942,113 +3183,336 @@
                 <span class="tabular-nums">${formatMoney(feeSum)}</span>
               </div>
               <div class="pt-2 border-t border-[#242A3B] flex items-center justify-between">
-                <span class="text-sm font-bold text-white">총 결제 금액</span>
+                <span class="text-sm font-bold text-white">최종 결제 금액</span>
                 <span class="text-lg font-black text-[#00A7F6] tabular-nums">${formatMoney(grandTotal)}</span>
               </div>
             </div>
           </div>
 
-          <!-- 예매자 정보 (입력한 닉네임 반영) -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2 text-xs">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="text-sm font-bold text-white">예매자 정보</h3>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold">와우회원 본인확인</span>
+              <h3 class="text-sm font-bold text-white">예매자 및 티켓 수령</h3>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-[#0074E9]/20 text-[#38BDF8] font-bold">WOW 회원 본인확인</span>
             </div>
             <div class="flex justify-between"><span class="text-gray-400">예매자</span><span class="text-white font-extrabold">${nickSafe}</span></div>
             <div class="flex justify-between"><span class="text-gray-400">연락처</span><span class="text-gray-300 font-mono">010-****-5678</span></div>
-            <div class="flex justify-between"><span class="text-gray-400">티켓 수령</span><span class="text-sky-300 font-semibold">모바일 티켓 (스마트 티켓)</span></div>
+            <div class="flex justify-between items-center">
+              <span class="text-gray-400">수령 방법</span>
+              <span class="text-sky-300 font-semibold">모바일 스마트 티켓 (공연 당일 QR 활성화)</span>
+            </div>
           </div>
 
-          <!-- 결제 수단 -->
-          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
-            <h3 class="text-sm font-bold text-white">결제 수단</h3>
-            <div class="grid grid-cols-1 gap-2">
-              ${[
-                { id: 'coupay', label: '쿠페이 원터치 결제', sub: '6자리 랜덤 보안 키패드 입력', badge: '추천' },
-                { id: 'card',   label: '신용 / 체크카드',   sub: '현대 · 삼성 · 신한 · KB국민', badge: '' },
-                { id: 'bank',   label: '실시간 계좌이체',   sub: '수수료 없음', badge: '' }
-              ].map((m) => {
-                const active = state.paymentMethod === m.id;
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">결제 수단</h3>
+              <span class="text-[10px] font-bold text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded">신용·체크카드 전용</span>
+            </div>
+
+            <div class="px-3 py-2 rounded-xl bg-[#0D1017] border border-[#232A3C] text-[11px] text-gray-400 leading-relaxed">
+              쿠팡플레이 티켓은 <strong class="text-gray-200">국내 개인 신용/체크카드(쿠페이 등록 카드 포함)</strong>만 결제 가능하며, <span class="text-red-400 font-semibold">무통장입금·계좌이체·법인/해외카드는 지원되지 않습니다.</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button data-pay-tab="coupay" type="button" class="pay-tab-btn btn-press p-3 rounded-xl border-2 text-left transition ${
+                state.paymentMethod === 'coupay'
+                  ? 'bg-[#00A7F6]/12 border-[#00A7F6]'
+                  : 'bg-[#11151E] border-[#252B3B] hover:border-[#343E57]'
+              }">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-white">쿠페이 카드</span>
+                  <span class="px-1.5 py-0.5 rounded bg-[#0074E9] text-[9px] font-black text-white">추천</span>
+                </div>
+                <div class="text-[10px] text-gray-400 mt-1">사전 등록 카드 빠른 결제</div>
+              </button>
+
+              <button data-pay-tab="card" type="button" class="pay-tab-btn btn-press p-3 rounded-xl border-2 text-left transition ${
+                state.paymentMethod === 'card'
+                  ? 'bg-[#00A7F6]/12 border-[#00A7F6]'
+                  : 'bg-[#11151E] border-[#252B3B] hover:border-[#343E57]'
+              }">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-extrabold text-white">신용/체크카드</span>
+                  <span class="text-[10px] text-gray-400">앱카드</span>
+                </div>
+                <div class="text-[10px] text-gray-400 mt-1">카드사 직접 선택 결제</div>
+              </button>
+            </div>
+
+            <div id="paymentDetailArea"></div>
+
+            <div class="pt-2 border-t border-[#22283A] flex items-center justify-between text-xs">
+              <span class="text-gray-400 font-semibold">할부 선택</span>
+              <select id="selectInstallment" class="bg-[#0D1017] border border-[#2C354C] rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:border-[#00A7F6] focus:outline-none">
+                <option value="0" ${state.cardInstallment === '0' ? 'selected' : ''}>일시불 (가장 빠름)</option>
+                <option value="2" ${state.cardInstallment === '2' ? 'selected' : ''}>2개월 (무이자)</option>
+                <option value="3" ${state.cardInstallment === '3' ? 'selected' : ''}>3개월 (무이자)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#2A3248] space-y-2.5">
+            <label class="flex items-center gap-3 pb-2.5 border-b border-[#232A3C] cursor-pointer">
+              <input type="checkbox" id="chkPaymentAgreeAll" ${state.agreedPaymentTerms ? 'checked' : ''} class="w-5 h-5 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
+              <div class="text-xs">
+                <div class="font-extrabold text-white">주문 내용 확인 및 필수 약관 전체 동의</div>
+              </div>
+            </label>
+
+            <div class="space-y-2 pl-1 text-[11px] text-gray-300">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-sub-agree="refund" ${state.agreeSubTerms.refund ? 'checked' : ''} class="sub-agree-chk w-4 h-4 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
+                <span>[필수] 예매 취소 수수료 및 환불 규정 동의</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-sub-agree="privacy" ${state.agreeSubTerms.privacy ? 'checked' : ''} class="sub-agree-chk w-4 h-4 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
+                <span>[필수] 개인정보 수집·이용 및 공연 주최사 제3자 제공 동의</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input type="checkbox" data-sub-agree="antiScalp" ${state.agreeSubTerms.antiScalp ? 'checked' : ''} class="sub-agree-chk w-4 h-4 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
+                <span>[필수] 부정 예매·불법 양도 금지 및 본인 확인 입장 서약</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      `;
+
+      $$('.pay-tab-btn').forEach((btn) => {
+        btn.onclick = () => {
+          SoundFX.click();
+          state.paymentMethod = btn.dataset.payTab;
+          $$('.pay-tab-btn').forEach((b) => {
+            const active = b.dataset.payTab === state.paymentMethod;
+            b.classList.toggle('bg-[#00A7F6]/12', active);
+            b.classList.toggle('border-[#00A7F6]', active);
+            b.classList.toggle('bg-[#11151E]', !active);
+            b.classList.toggle('border-[#252B3B]', !active);
+          });
+          renderPaymentDetailArea(grandTotal);
+          updateStep5Footer(grandTotal);
+        };
+      });
+
+      $('#selectInstallment').onchange = (e) => {
+        SoundFX.click();
+        state.cardInstallment = e.target.value;
+      };
+
+      const syncAgreeState = () => {
+        const allChecked = state.agreeSubTerms.refund && state.agreeSubTerms.privacy && state.agreeSubTerms.antiScalp;
+        state.agreedPaymentTerms = allChecked;
+        const allChk = $('#chkPaymentAgreeAll');
+        if (allChk) allChk.checked = allChecked;
+        updateStep5Footer(grandTotal);
+      };
+
+      $('#chkPaymentAgreeAll').onchange = (e) => {
+        SoundFX.click();
+        const v = e.target.checked;
+        state.agreeSubTerms.refund = v;
+        state.agreeSubTerms.privacy = v;
+        state.agreeSubTerms.antiScalp = v;
+        $$('.sub-agree-chk').forEach((c) => (c.checked = v));
+        syncAgreeState();
+      };
+
+      $$('.sub-agree-chk').forEach((chk) => {
+        chk.onchange = (e) => {
+          SoundFX.click();
+          state.agreeSubTerms[chk.dataset.subAgree] = e.target.checked;
+          syncAgreeState();
+        };
+      });
+
+      renderPaymentDetailArea(grandTotal);
+      updateStep5Footer(grandTotal);
+    }
+
+    function renderPaymentDetailArea(grandTotal) {
+      const area = $('#paymentDetailArea');
+      if (!area) return;
+
+      if (state.paymentMethod === 'coupay') {
+        area.innerHTML = `
+          <div class="space-y-2.5">
+            <div class="text-[11px] font-bold text-gray-300">사전 등록된 쿠페이 카드 선택</div>
+            <div class="space-y-1.5">
+              ${PAYMENT_CONFIG.coupayCards.map((c) => {
+                const sel = state.selectedCoupayCardId === c.id;
                 return `
-                  <button data-pay-method="${m.id}" class="pay-method-btn btn-press w-full p-3 rounded-xl border text-left flex items-center justify-between transition ${
-                    active ? 'bg-[#00A7F6]/10 border-[#00A7F6]' : 'bg-[#11151E] border-[#252B3B]'
+                  <button data-coupay-card="${c.id}" type="button" class="coupay-card-btn btn-press w-full px-3 py-2.5 rounded-xl border text-left flex items-center justify-between transition ${
+                    sel
+                      ? 'bg-[#0074E9]/15 border-[#00A7F6]'
+                      : 'bg-[#0E121B] border-[#232A3C] hover:border-[#343E57]'
                   }">
-                    <div>
-                      <div class="text-xs font-bold text-white flex items-center gap-1.5">
-                        <span>${m.label}</span>
-                        ${m.badge ? `<span class="px-1.5 py-0.5 rounded bg-[#0074E9] text-[10px] font-extrabold text-white">${m.badge}</span>` : ''}
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="px-1.5 py-0.5 rounded bg-[#1E263B] text-[10px] font-bold text-sky-300 shrink-0">${c.type}</span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white truncate">${c.name}</div>
+                        <div class="text-[10px] font-mono text-gray-400">${c.num} · ${c.tag}</div>
                       </div>
-                      <div class="text-[11px] text-gray-400 mt-0.5">${m.sub}</div>
                     </div>
-                    <div class="pay-dot w-4 h-4 rounded-full border-2 ${active ? 'border-[#00A7F6] bg-[#00A7F6]' : 'border-gray-500'}"></div>
+                    <span class="w-4 h-4 rounded-full border-2 shrink-0 flex items-center justify-center ${sel ? 'border-[#00A7F6] bg-[#00A7F6]' : 'border-gray-500'}">
+                      ${sel ? '<span class="w-1.5 h-1.5 rounded-full bg-white"></span>' : ''}
+                    </span>
                   </button>
                 `;
               }).join('')}
             </div>
-          </div>
 
-          <!-- 필수 약관 전체 동의 -->
-          <label class="flex items-center gap-3 p-4 rounded-2xl bg-[#151922] border border-[#2A3248] cursor-pointer hover:border-[#00A7F6]/60 transition">
-            <input type="checkbox" id="chkPaymentAgree" ${state.agreedPaymentTerms ? 'checked' : ''} class="w-5 h-5 accent-[#00A7F6] rounded cursor-pointer shrink-0" />
-            <div class="text-xs leading-snug">
-              <div class="font-extrabold text-white">결제 및 취소 수수료 규정 전체 동의</div>
-              <div class="text-[11px] text-gray-400 mt-0.5">주문 내역 확인 및 제3자 정보 제공에 동의합니다.</div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="text-[11px] text-gray-400 font-semibold">쿠페이 인증 방식</span>
+              <div class="flex items-center bg-[#0D1017] p-0.5 rounded-lg border border-[#262D40] text-[11px]">
+                <button data-coupay-auth="pin" type="button" class="coupay-auth-btn px-2.5 py-1 rounded-md font-bold transition ${state.coupayAuthMode === 'pin' ? 'bg-[#0074E9] text-white' : 'text-gray-400'}">6자리 키패드</button>
+                <button data-coupay-auth="bio" type="button" class="coupay-auth-btn px-2.5 py-1 rounded-md font-bold transition ${state.coupayAuthMode === 'bio' ? 'bg-[#0074E9] text-white' : 'text-gray-400'}">원터치 생체인증</button>
+              </div>
             </div>
-          </label>
+          </div>
+        `;
+
+        area.querySelectorAll('.coupay-card-btn').forEach((btn) => {
+          btn.onclick = () => {
+            SoundFX.click();
+            state.selectedCoupayCardId = btn.dataset.coupayCard;
+            renderPaymentDetailArea(grandTotal);
+          };
+        });
+
+        area.querySelectorAll('.coupay-auth-btn').forEach((btn) => {
+          btn.onclick = () => {
+            SoundFX.click();
+            state.coupayAuthMode = btn.dataset.coupayAuth;
+            renderPaymentDetailArea(grandTotal);
+          };
+        });
+        return;
+      }
+
+      area.innerHTML = `
+        <div class="space-y-2">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-bold text-gray-300">결제할 카드사를 선택해 주세요</span>
+            <span class="text-sky-300 font-semibold">${state.selectedCardCompany || '미선택'}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            ${PAYMENT_CONFIG.cardCompanies.map((comp) => {
+              const active = state.selectedCardCompany === comp.id;
+              return `
+                <button data-card-comp="${comp.id}" type="button" class="card-comp-btn btn-press py-2.5 px-1.5 rounded-xl border text-[11px] font-bold transition truncate ${
+                  active
+                    ? 'bg-[#00A7F6]/18 border-[#00A7F6] text-white shadow-sm'
+                    : 'bg-[#0E121B] border-[#252B3B] text-gray-300 hover:border-[#394561]'
+                }">
+                  ${comp.label}
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <p class="text-[10px] text-gray-500">※ 토스뱅크/카카오페이 카드는 BC카드 선택 후 앱카드로 결제합니다.</p>
         </div>
       `;
 
-      $$('.pay-method-btn').forEach((btn) => {
+      area.querySelectorAll('.card-comp-btn').forEach((btn) => {
         btn.onclick = () => {
           SoundFX.click();
-          state.paymentMethod = btn.dataset.payMethod;
-          $$('.pay-method-btn').forEach((b) => {
-            const active = b.dataset.payMethod === state.paymentMethod;
-            b.classList.toggle('bg-[#00A7F6]/10', active);
-            b.classList.toggle('border-[#00A7F6]', active);
-            b.classList.toggle('bg-[#11151E]', !active);
-            b.classList.toggle('border-[#252B3B]', !active);
-            const dot = b.querySelector('.pay-dot');
-            dot.classList.toggle('border-[#00A7F6]', active);
-            dot.classList.toggle('bg-[#00A7F6]', active);
-            dot.classList.toggle('border-gray-500', !active);
-          });
+          state.selectedCardCompany = btn.dataset.cardComp;
+          renderPaymentDetailArea(grandTotal);
+          updateStep5Footer(grandTotal);
         };
       });
-
-      $('#chkPaymentAgree').onchange = (e) => {
-        SoundFX.click();
-        state.agreedPaymentTerms = e.target.checked;
-        updateStep5Footer(grandTotal);
-      };
-
-      updateStep5Footer(grandTotal);
     }
 
     function updateStep5Footer(grandTotal) {
-      const ready = state.agreedPaymentTerms;
+      const needsCardComp = state.paymentMethod === 'card' && !state.selectedCardCompany;
+      const ready = state.agreedPaymentTerms && !needsCardComp;
+
+      let label = `${formatMoney(grandTotal)} 결제하기`;
+      if (needsCardComp) label = '결제할 카드사를 먼저 선택해 주세요';
+      else if (!state.agreedPaymentTerms) label = '필수 약관 전체 동의를 체크해 주세요';
+
       $('#appFooter').innerHTML = `
         <button id="btnPayNow" ${ready ? '' : 'disabled'} class="btn-press w-full py-3.5 rounded-xl font-extrabold text-[15px] transition ${
           ready
             ? 'bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white shadow-lg shadow-sky-500/25'
             : 'bg-[#1B202E] text-gray-500 cursor-not-allowed'
         }">
-          ${formatMoney(grandTotal)} 결제하기
+          ${label}
         </button>
       `;
+
       if (ready) {
         $('#btnPayNow').onclick = () => {
+          if (state.isPayingLock) return;
           SoundFX.click();
-          openCoupayKeypad();
+          if (state.paymentMethod === 'coupay' && state.coupayAuthMode === 'bio') {
+            openBiometricAuthModal(grandTotal);
+          } else {
+            openCoupayKeypad();
+          }
         };
       }
     }
 
-    // 쿠페이 6자리 무작위 보안 키패드 (아무 6자리 입력 시 완료 + 백스페이스/초기화 지원)
+    function openBiometricAuthModal(grandTotal) {
+      const card = PAYMENT_CONFIG.coupayCards.find((c) => c.id === state.selectedCoupayCardId) || PAYMENT_CONFIG.coupayCards[0];
+      const overlay = $('#modalOverlay');
+      const box = $('#modalBox');
+
+      box.innerHTML = `
+        <div class="p-6 text-center space-y-3">
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-[#00A7F6]/15 border border-[#00A7F6]/45 flex items-center justify-center text-3xl animate-pulse">🪪</div>
+          <div>
+            <div class="text-[11px] font-extrabold text-[#00A7F6]">COUPAY ONE-TOUCH</div>
+            <h3 class="text-base font-black text-white mt-0.5">Face ID / 생체인증 결제</h3>
+            <p class="text-xs text-gray-300 mt-1">${card.name} (${card.num})</p>
+            <div class="text-lg font-black text-white tabular-nums mt-1">${formatMoney(grandTotal)}</div>
+          </div>
+        </div>
+        <div class="px-5 pb-5 grid grid-cols-3 gap-2">
+          <button id="btnCancelBio" class="btn-press py-3 rounded-xl bg-[#1F2536] text-gray-300 font-bold text-xs">취소</button>
+          <button id="btnConfirmBio" class="btn-press col-span-2 py-3 rounded-xl bg-gradient-to-r from-[#0074E9] to-[#00A7F6] text-white font-extrabold text-sm shadow-lg shadow-sky-500/30">
+            인증하고 즉시 결제
+          </button>
+        </div>
+      `;
+      overlay.classList.remove('hidden');
+
+      $('#btnCancelBio').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+      };
+      $('#btnConfirmBio').onclick = () => {
+        if (state.isPayingLock) return;
+        state.isPayingLock = true;
+        SoundFX.key();
+        $('#btnConfirmBio').textContent = '결제 승인 중...';
+        $('#btnConfirmBio').disabled = true;
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          completePaymentSuccess();
+        }, 280);
+      };
+    }
+
     function openCoupayKeypad() {
       state.pinInput = '';
       updateKeypadDots();
       buildShuffledKeypad();
+
+      const badge = $('#keypadBadge');
+      const title = $('#keypadTitle');
+      const subInfo = $('#keypadSubInfo');
+
+      if (state.paymentMethod === 'coupay') {
+        const card = PAYMENT_CONFIG.coupayCards.find((c) => c.id === state.selectedCoupayCardId) || PAYMENT_CONFIG.coupayCards[0];
+        if (badge) badge.textContent = '쿠페이';
+        if (title) title.textContent = '쿠페이 비밀번호 6자리 입력';
+        if (subInfo) subInfo.textContent = `${card.name} (${card.num})`;
+      } else {
+        if (badge) badge.textContent = state.selectedCardCompany || '앱카드';
+        if (title) title.textContent = '앱카드 결제 비밀번호 6자리';
+        if (subInfo) subInfo.textContent = `${state.selectedCardCompany} 간편인증`;
+      }
+
       $('#keypadOverlay').classList.remove('hidden');
     }
 
@@ -3079,6 +3543,7 @@
 
       grid.querySelectorAll('button').forEach((btn) => {
         btn.onclick = () => {
+          if (state.isPayingLock) return;
           const k = btn.dataset.key;
           if (k === 'CLEAR') {
             SoundFX.click();
@@ -3099,11 +3564,11 @@
             updateKeypadDots();
 
             if (state.pinInput.length === 6) {
-              // 아무 6자리 입력 시 즉시 결제 완료
+              state.isPayingLock = true;
               setTimeout(() => {
                 $('#keypadOverlay').classList.add('hidden');
                 completePaymentSuccess();
-              }, 110);
+              }, 160);
             }
           }
         };
@@ -3121,6 +3586,7 @@
     }
 
     function completePaymentSuccess() {
+      clearAllTimers();
       state.metrics.step5Duration = (performance.now() - state.metrics.step5Start) / 1000;
       state.metrics.resultSuccess = true;
       const reactionSec = state.metrics.reactionMs ? state.metrics.reactionMs / 1000 : 0;
@@ -3166,7 +3632,6 @@
       const session = CONCERT_INFO.sessions.find((s) => s.id === state.selectedSessionId) || CONCERT_INFO.sessions[0];
       const seatSummary = state.selectedSeats.map((s) => `${s.zoneName} ${s.row}열 ${pad2(s.col)}번`).join(', ');
 
-      // LocalStorage 기록 저장 (닉네임 포함)
       const now = new Date();
       const timestamp = `${pad2(now.getMonth() + 1)}/${pad2(now.getDate())} ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
       saveRecord({
@@ -3239,7 +3704,6 @@
 
         content.innerHTML = `
           <div class="p-4 space-y-4 step-enter pb-6">
-            <!-- 상단 축하 및 등급 배지 -->
             <div class="text-center pt-1">
               <span class="inline-block px-3.5 py-1 rounded-full bg-gradient-to-r ${rankStyle} text-white text-xs font-black tracking-wide shadow-lg">
                 티켓팅 등급 ${rank} · ${state.metrics.totalActiveSec.toFixed(2)}초
@@ -3248,7 +3712,6 @@
               <p class="text-xs text-gray-400 mt-1">${rankComment}</p>
             </div>
 
-            <!-- 커뮤니티 인증샷/캡처용 모바일 티켓 카드 -->
             <div class="rounded-2xl overflow-hidden bg-[#151922] border border-[#2C354C] shadow-2xl">
               <div class="bg-gradient-to-r from-[#0059C9] via-[#0074E9] to-[#00A7F6] p-4 text-white">
                 <div class="flex items-center justify-between text-[10px] opacity-95">
@@ -3260,7 +3723,6 @@
                 <div class="text-[11px] opacity-90 mt-0.5">📍 ${CONCERT_INFO.venue}</div>
               </div>
 
-              <!-- 티켓 절취선 -->
               <div class="relative py-2.5 border-b border-dashed border-[#2D354C]">
                 <div class="ticket-notch-left"></div>
                 <div class="ticket-notch-right"></div>
@@ -3283,14 +3745,12 @@
                 </div>
               </div>
 
-              <!-- 하단 바코드 장식 영역 -->
               <div class="px-4 pb-3.5 pt-1 bg-[#11151E] border-t border-[#202638] flex flex-col items-center">
                 ${barcodeSvg}
                 <div class="text-[9px] font-mono tracking-[0.3em] text-gray-500 mt-1">${resNo}-OLYMPIC-HALL</div>
               </div>
             </div>
 
-            <!-- 구간별 정밀 기록 분석 -->
             <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
               <div class="flex items-center justify-between">
                 <h3 class="text-sm font-bold text-white">📊 구간별 정밀 기록 분석</h3>
@@ -3343,7 +3803,7 @@
                   <span class="font-bold font-mono tabular-nums text-white">${state.metrics.step4Duration.toFixed(2)} 초</span>
                 </div>
                 <div class="flex items-center justify-between py-1 border-b border-[#202638]">
-                  <span class="text-gray-400">7. 쿠페이 결제 완료</span>
+                  <span class="text-gray-400">7. 결제 완료 (${escapeHtml(getSelectedPaymentLabel())})</span>
                   <span class="font-bold font-mono tabular-nums text-white">${state.metrics.step5Duration.toFixed(2)} 초</span>
                 </div>
                 <div class="flex items-center justify-between py-1">
@@ -3378,7 +3838,6 @@
       };
     }
 
-    // SVG QR 패턴 생성기
     function generateMockQrSvg(seedStr) {
       let hash = 0;
       for (let i = 0; i < seedStr.length; i++) hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
@@ -3407,7 +3866,6 @@
       return `<svg width="66" height="66" viewBox="0 0 66 66" class="block">${rects}</svg>`;
     }
 
-    // SVG 바코드 장식 생성기
     function generateMockBarcodeSvg(seedStr) {
       let hash = 2166136261;
       for (let i = 0; i < seedStr.length; i++) {
@@ -3438,7 +3896,6 @@
       updateBestTimeBadge();
       resetSimulation(false);
 
-      // 처음 들어왔을 때 항상 닉네임 확인/입력 후 '연습 입장하기'를 눌러 시작
       openNicknameModal(false);
     });
   </script>
