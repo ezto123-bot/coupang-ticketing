@@ -1557,13 +1557,12 @@
         SoundFX.click();
         state.seatMode = 'auto';
         state.activeZoneId = null;
-        state.selectedSeats = [];
         renderSeatSubView();
         updateStep4Footer();
       };
 
       renderSeatSubView();
-      updateStep4Footer();
+      updateStep4Footer(true);
       startSeatSimulationLoops();
     }
 
@@ -1619,7 +1618,7 @@
         <div class="p-3.5 rounded-3xl bg-[#F8FAFC] text-gray-900 shadow-lg space-y-2">
           <div class="flex items-center justify-between px-1">
             <span class="text-[11px] font-extrabold text-gray-600">구역을 터치해 좌석을 선택하세요</span>
-            <span class="text-[11px] font-black text-[#7C3AED] tabular-nums">실시간 잔여 ${totalRem}석</span>
+            <span id="lblTotalRemSeats" class="text-[11px] font-black text-[#7C3AED] tabular-nums">실시간 잔여 ${totalRem}석</span>
           </div>
 
           <svg viewBox="0 0 420 410" class="w-full h-auto select-none">
@@ -1818,7 +1817,7 @@
                     <div class="text-[11px] font-extrabold text-white truncate">${z.name}</div>
                     <div class="text-[10px] text-gray-400">${z.grade}</div>
                   </div>
-                  <span class="text-[11px] font-black tabular-nums shrink-0 ${rem > 0 ? 'text-emerald-400' : 'text-gray-500'}">
+                  <span data-zone-rem="${z.id}" class="text-[11px] font-black tabular-nums shrink-0 ${rem > 0 ? 'text-emerald-400' : 'text-gray-500'}">
                     ${rem}석
                   </span>
                 </button>
@@ -1864,6 +1863,26 @@
       updateStep4Footer();
     }
 
+    // 개별 좌석 버튼 스타일/텍스트 계산 헬퍼 (DOM 재생성 없이 상태만 패치)
+    function applySeatButtonState(btn, seatObj, zoneColor, isSelected, isHotCancel) {
+      if (isSelected) {
+        btn.disabled = false;
+        btn.style.backgroundColor = '';
+        btn.className = 'seat-cell w-6 h-6 rounded-md bg-emerald-400 text-gray-950 text-[10px] font-black flex items-center justify-center shadow-md shadow-emerald-500/40 btn-press';
+        btn.textContent = '✓';
+      } else if (seatObj.sold) {
+        btn.disabled = true;
+        btn.style.backgroundColor = '';
+        btn.className = 'seat-cell w-6 h-6 rounded-md bg-[#1B2232] border border-[#242D42] opacity-45 cursor-not-allowed';
+        btn.textContent = '';
+      } else {
+        btn.disabled = false;
+        btn.style.backgroundColor = zoneColor;
+        btn.className = `seat-cell ${isHotCancel ? 'seat-cancel-hot ring-2 ring-amber-300' : ''} w-6 h-6 rounded-md text-white text-[9px] font-extrabold flex items-center justify-center btn-press`;
+        btn.textContent = String(seatObj.col);
+      }
+    }
+
     function renderZoneDetailView(container, zoneId) {
       const zone = CONCERT_INFO.zones.find((z) => z.id === zoneId);
       if (!zone) {
@@ -1880,8 +1899,8 @@
       for (let r = 1; r <= zone.rows; r++) {
         const rowSeats = seats.filter((s) => s.row === r);
         rowsHtml.push(`
-          <div class="flex items-center justify-center gap-1">
-            <span class="w-6 text-[10px] font-bold text-gray-500 text-right pr-1 tabular-nums">${r}열</span>
+          <div class="flex items-center gap-1">
+            <span class="w-6 shrink-0 text-[10px] font-bold text-gray-500 text-right pr-1 tabular-nums">${r}열</span>
             <div class="flex items-center gap-1">
               ${rowSeats.map((s) => {
                 const isSelected = state.selectedSeats.some(
@@ -1893,7 +1912,7 @@
                   return `<button data-seat-r="${s.row}" data-seat-c="${s.col}" type="button" class="seat-cell w-6 h-6 rounded-md bg-emerald-400 text-gray-950 text-[10px] font-black flex items-center justify-center shadow-md shadow-emerald-500/40 btn-press">✓</button>`;
                 }
                 if (s.sold) {
-                  return `<span class="w-6 h-6 rounded-md bg-[#1B2232] border border-[#242D42] inline-block opacity-45"></span>`;
+                  return `<button data-seat-r="${s.row}" data-seat-c="${s.col}" type="button" disabled class="seat-cell w-6 h-6 rounded-md bg-[#1B2232] border border-[#242D42] opacity-45 cursor-not-allowed"></button>`;
                 }
                 return `<button data-seat-r="${s.row}" data-seat-c="${s.col}" type="button" style="background-color: ${zone.color};" class="seat-cell ${isHotCancel ? 'seat-cancel-hot ring-2 ring-amber-300' : ''} w-6 h-6 rounded-md text-white text-[9px] font-extrabold flex items-center justify-center btn-press">${s.col}</button>`;
               }).join('')}
@@ -1909,7 +1928,7 @@
               <span>← 전체 배치도</span>
             </button>
             <div class="text-right">
-              <div class="text-xs font-black text-white">${zone.name} <span class="text-sky-400">(${rem}석)</span></div>
+              <div class="text-xs font-black text-white">${zone.name} <span id="lblZoneDetailRem" class="text-sky-400">(${rem}석)</span></div>
               <div class="text-[10px] text-gray-400">${zone.grade} · ${formatWon(zone.price)}</div>
             </div>
           </div>
@@ -1918,8 +1937,11 @@
             ▲ STAGE 방향 ▲
           </div>
 
-          <div class="overflow-x-auto py-1 space-y-1.5">
-            ${rowsHtml.join('')}
+          <!-- w-max mx-auto로 모바일 좌측 좌석 잘림 방지 및 스크롤 유지 -->
+          <div class="overflow-x-auto py-1">
+            <div id="seatGridWrapper" class="w-max mx-auto space-y-1.5 px-1">
+              ${rowsHtml.join('')}
+            </div>
           </div>
 
           <div class="flex items-center justify-center gap-4 pt-1 border-t border-[#1F2739] text-[10px] text-gray-400">
@@ -1937,13 +1959,17 @@
         updateStep4Footer();
       };
 
-      $$('.seat-cell').forEach((btn) => {
-        btn.onclick = () => {
+      // 이벤트 위임으로 실시간 갱신 중에도 터치/클릭 씹힘 원천 차단
+      const gridWrapper = $('#seatGridWrapper');
+      if (gridWrapper) {
+        gridWrapper.onclick = (e) => {
+          const btn = e.target.closest('.seat-cell');
+          if (!btn || btn.disabled) return;
           const r = Number(btn.dataset.seatR);
           const c = Number(btn.dataset.seatC);
           handleSeatClick(zoneId, r, c);
         };
-      });
+      }
     }
 
     function handleSeatClick(zoneId, row, col) {
@@ -1958,7 +1984,7 @@
       if (existIdx !== -1) {
         SoundFX.click();
         state.selectedSeats.splice(existIdx, 1);
-        renderSeatSubView();
+        patchSeatViewInPlace();
         updateStep4Footer();
         return;
       }
@@ -1966,7 +1992,7 @@
       if (seatObj.sold) {
         SoundFX.error();
         showToast('이미 선택된 좌석입니다!', 'error');
-        renderSeatSubView();
+        patchSeatViewInPlace();
         return;
       }
 
@@ -1983,7 +2009,7 @@
         state.metrics.iseonjwaCount++;
         SoundFX.error();
         showToast('⚡ 이미 선택된 좌석입니다! (이선좌)', 'error');
-        renderSeatSubView();
+        patchSeatViewInPlace();
         updateStep4Footer();
         checkSoldOutCondition();
         return;
@@ -2000,8 +2026,18 @@
         label: seatObj.label
       });
 
-      renderSeatSubView();
+      patchSeatViewInPlace();
       updateStep4Footer();
+    }
+
+    function renderAutoSelectedBoxHtml() {
+      if (state.selectedSeats.length === 0) return '';
+      return `
+        <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/35 space-y-1">
+          <div class="text-[11px] font-black text-emerald-300">✓ 자동 선점된 좌석</div>
+          ${state.selectedSeats.map((s) => `<div class="text-xs font-bold text-white">• ${s.label} (${formatWon(s.price)})</div>`).join('')}
+        </div>
+      `;
     }
 
     function renderAutoSeatView(container) {
@@ -2036,7 +2072,7 @@
                     <div class="text-xs font-black ${g.color}">${g.grade} <span class="text-[10px] text-gray-400 font-semibold">(${g.badge})</span></div>
                     <div class="text-xs font-extrabold text-white mt-0.5 tabular-nums">${formatWon(g.price)}</div>
                   </div>
-                  <span class="text-xs font-black tabular-nums ${remCount > 0 ? 'text-emerald-400' : 'text-gray-500'}">
+                  <span data-auto-rem="${g.grade}" class="text-xs font-black tabular-nums ${remCount > 0 ? 'text-emerald-400' : 'text-gray-500'}">
                     잔여 ${remCount}석
                   </span>
                 </button>
@@ -2048,16 +2084,7 @@
             ⚡ ${state.autoGrade} ${state.settings.ticketCount}매 자동배정 실행
           </button>
 
-          ${
-            state.selectedSeats.length > 0
-              ? `
-                <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/35 space-y-1">
-                  <div class="text-[11px] font-black text-emerald-300">✓ 자동 선점된 좌석</div>
-                  ${state.selectedSeats.map((s) => `<div class="text-xs font-bold text-white">• ${s.label} (${formatWon(s.price)})</div>`).join('')}
-                </div>
-              `
-              : ''
-          }
+          <div id="autoSelectedBox">${renderAutoSelectedBoxHtml()}</div>
         </div>
       `;
 
@@ -2125,12 +2152,97 @@
           label: s.label
         }));
         showToast('자동배정 좌석 임시 선점 완료! 빠르게 결제 단계로 이동하세요.', 'success');
-        renderSeatSubView();
+        patchSeatViewInPlace();
         updateStep4Footer();
       };
     }
 
-    function updateStep4Footer() {
+    // 실시간 갱신 시 DOM을 갈아엎지 않고 바뀐 상태/숫자만 정밀 패치 (터치 씹힘 & 스크롤 튕김 방지)
+    function patchSeatViewInPlace() {
+      if (state.step !== 4) return;
+      const now = performance.now();
+
+      // 1) 자동배정 화면 부분 업데이트
+      if (state.seatMode === 'auto') {
+        ['VIP석', '일반석', '휠체어석'].forEach((gradeName) => {
+          const remEl = document.querySelector(`[data-auto-rem="${gradeName}"]`);
+          if (!remEl) return;
+          const remCount = CONCERT_INFO.zones
+            .filter((z) => z.grade === gradeName)
+            .reduce((acc, z) => acc + getZoneRemainingCount(z.id), 0);
+          remEl.textContent = `잔여 ${remCount}석`;
+          remEl.className = `text-xs font-black tabular-nums ${remCount > 0 ? 'text-emerald-400' : 'text-gray-500'}`;
+        });
+        const box = $('#autoSelectedBox');
+        if (box) {
+          const sig = state.selectedSeats.map((s) => s.label).join('|');
+          if (box.dataset.sig !== sig) {
+            box.dataset.sig = sig;
+            box.innerHTML = renderAutoSelectedBoxHtml();
+          }
+        }
+        return;
+      }
+
+      // 2) 구역 상세 좌석 화면 부분 업데이트
+      if (state.activeZoneId) {
+        const zone = CONCERT_INFO.zones.find((z) => z.id === state.activeZoneId);
+        if (!zone) return;
+        const remEl = $('#lblZoneDetailRem');
+        if (remEl) remEl.textContent = `(${getZoneRemainingCount(zone.id)}석)`;
+
+        const seats = state.seatMap[zone.id] || [];
+        const seatLookup = new Map();
+        for (let i = 0; i < seats.length; i++) {
+          seatLookup.set(`${seats[i].row}-${seats[i].col}`, seats[i]);
+        }
+
+        $$('#seatGridWrapper .seat-cell').forEach((btn) => {
+          const r = Number(btn.dataset.seatR);
+          const c = Number(btn.dataset.seatC);
+          const seatObj = seatLookup.get(`${r}-${c}`);
+          if (!seatObj) return;
+          const isSelected = state.selectedSeats.some(
+            (sel) => sel.zoneId === zone.id && sel.row === r && sel.col === c
+          );
+          const isHotCancel = !seatObj.sold && seatObj.cancelExpireAt > now;
+          applySeatButtonState(btn, seatObj, zone.color, isSelected, isHotCancel);
+        });
+        return;
+      }
+
+      // 3) 전체 배치도 화면 부분 업데이트
+      const totalEl = $('#lblTotalRemSeats');
+      if (totalEl) totalEl.textContent = `실시간 잔여 ${getTotalRemainingSeats()}석`;
+
+      $$('svg [data-zone]').forEach((el) => {
+        const zId = el.dataset.zone;
+        const rem = getZoneRemainingCount(zId);
+        const hot = hasHotCancelSeatInZone(zId) ? 'cancel-hot' : '';
+        el.setAttribute('class', `zone-group ${rem === 0 ? 'sold-out' : ''} ${hot}`);
+      });
+
+      $$('[data-zone-btn]').forEach((btn) => {
+        const zId = btn.dataset.zoneBtn;
+        const rem = getZoneRemainingCount(zId);
+        const hot = hasHotCancelSeatInZone(zId);
+        btn.disabled = rem === 0;
+        btn.className = `p-2.5 rounded-xl border text-left flex items-center justify-between gap-1.5 transition btn-press ${
+          rem === 0
+            ? 'bg-[#0D1018] border-[#1B2232] opacity-45 cursor-not-allowed'
+            : hot
+            ? 'bg-purple-950/40 border-amber-400/70'
+            : 'bg-[#171E2E] hover:bg-[#1E273B] border-[#28334D]'
+        }`;
+        const remSpan = btn.querySelector(`[data-zone-rem="${zId}"]`);
+        if (remSpan) {
+          remSpan.textContent = `${rem}석`;
+          remSpan.className = `text-[11px] font-black tabular-nums shrink-0 ${rem > 0 ? 'text-emerald-400' : 'text-gray-500'}`;
+        }
+      });
+    }
+
+    function updateStep4Footer(forceRebuild = false) {
       const ratioEl = $('#lblSelectedSeatRatio');
       if (ratioEl) {
         ratioEl.textContent = `${state.selectedSeats.length}/${state.settings.ticketCount}매`;
@@ -2143,6 +2255,32 @@
       const readyCount = state.selectedSeats.length;
       const needCount = state.settings.ticketCount;
       const isSoldOut = totalRem < needCount && readyCount < needCount;
+      const targetMode = isSoldOut ? 'soldout' : 'normal';
+
+      // 이미 같은 모드의 푸터가 그려져 있으면 버튼 DOM을 유지한 채 텍스트/스타일만 갱신 (클릭 씹힘 방지)
+      if (!forceRebuild && footer.dataset.step4Mode === targetMode) {
+        if (targetMode === 'normal') {
+          const selectedSummary =
+            readyCount > 0
+              ? state.selectedSeats.map((s) => `${s.zoneName} ${s.row}열 ${s.col}번`).join(', ')
+              : '좌석을 선택해 주세요';
+          const sumEl = $('#lblFooterSelectedSummary');
+          const cntEl = $('#lblFooterSelectedCount');
+          const confirmBtn = $('#btnConfirmSeats');
+          if (sumEl) sumEl.textContent = selectedSummary;
+          if (cntEl) cntEl.textContent = `${readyCount}/${needCount}매`;
+          if (confirmBtn) {
+            confirmBtn.className = `w-full py-3.5 rounded-2xl font-black text-sm btn-press transition ${
+              readyCount === needCount
+                ? 'bg-[#00A7F6] hover:bg-[#0295DB] text-white shadow-lg shadow-sky-500/25'
+                : 'bg-[#1D2436] text-gray-500'
+            }`;
+          }
+        }
+        return;
+      }
+
+      footer.dataset.step4Mode = targetMode;
 
       if (isSoldOut) {
         footer.innerHTML = `
@@ -2177,8 +2315,8 @@
       footer.innerHTML = `
         <div class="space-y-2">
           <div class="flex items-center justify-between text-xs">
-            <span class="text-gray-300 font-bold truncate pr-2">${selectedSummary}</span>
-            <span class="text-[#00A7F6] font-black shrink-0 tabular-nums">${readyCount}/${needCount}매</span>
+            <span id="lblFooterSelectedSummary" class="text-gray-300 font-bold truncate pr-2">${selectedSummary}</span>
+            <span id="lblFooterSelectedCount" class="text-[#00A7F6] font-black shrink-0 tabular-nums">${readyCount}/${needCount}매</span>
           </div>
           <button id="btnConfirmSeats" type="button" class="w-full py-3.5 rounded-2xl font-black text-sm btn-press transition ${
             readyCount === needCount
@@ -2214,7 +2352,7 @@
             btnText: '다른 좌석 찾기',
             accent: 'rose',
             onConfirm: () => {
-              renderSeatSubView();
+              patchSeatViewInPlace();
               updateStep4Footer();
               checkSoldOutCondition();
             }
@@ -2317,7 +2455,7 @@
           showToast(`⚡ [${stolen.label}] 다른 예매자에게 선점되었습니다!`, 'error');
         }
 
-        // 정규 모드: 다른 예매자들이 잔여 좌석 실시간 소진
+        // 정규 모드: 다른 예매자들이 잔여 좌석 실시간 소진 (중복 방지)
         if (state.settings.mode === 'normal') {
           const drainCount = diff.drainMin + Math.floor(Math.random() * (diff.drainMax - diff.drainMin + 1));
           const availablePool = [];
@@ -2336,13 +2474,20 @@
             });
           });
 
-          for (let i = 0; i < drainCount && availablePool.length > 0; i++) {
+          let drained = 0;
+          let attempts = 0;
+          const maxAttempts = drainCount * 3;
+          while (drained < drainCount && attempts < maxAttempts && availablePool.length > 0) {
+            attempts++;
             const pick = availablePool[Math.floor(Math.random() * availablePool.length)];
-            pick.sold = true;
+            if (!pick.sold) {
+              pick.sold = true;
+              drained++;
+            }
           }
         }
 
-        renderSeatSubView();
+        patchSeatViewInPlace();
         updateStep4Footer();
         checkSoldOutCondition();
       }, diff.drainInterval);
@@ -2353,7 +2498,7 @@
           if (state.step !== 4) return;
           const batch = Math.random() < 0.35 ? 2 : 1;
           spawnCancelSeats(batch);
-          renderSeatSubView();
+          patchSeatViewInPlace();
           updateStep4Footer();
         }, diff.cancelSpawnInterval);
       }
