@@ -328,56 +328,56 @@
     const DIFFICULTY_CFG = {
       easy: {
         label: '쉬움🌱',
-        initialSoldOut: 0.35,
-        maxInitialSoldOut: 0.65,
-        drainInterval: 650,
-        drainMin: 2,
-        drainMax: 5,
-        baseIseonjwa: 0.14,
-        stealProb: 0.10,
-        maxCompleteIseonjwa: 0.25,
+        initialSoldOut: 0.42,
+        maxInitialSoldOut: 0.68,
+        drainInterval: 550,
+        drainMin: 6,
+        drainMax: 12,
+        clickIseonjwa: 0.10,
+        stealTickProb: 0.02,
+        completeIseonjwa: 0.18,
         cancelSpawnInterval: 1500,
         cancelLife: [4200, 6200],
         rankBonus: 0
       },
       normal: {
         label: '보통⚡',
-        initialSoldOut: 0.56,
-        maxInitialSoldOut: 0.82,
-        drainInterval: 420,
-        drainMin: 4,
-        drainMax: 9,
-        baseIseonjwa: 0.26,
-        stealProb: 0.18,
-        maxCompleteIseonjwa: 0.38,
+        initialSoldOut: 0.64,
+        maxInitialSoldOut: 0.85,
+        drainInterval: 360,
+        drainMin: 10,
+        drainMax: 18,
+        clickIseonjwa: 0.16,
+        stealTickProb: 0.045,
+        completeIseonjwa: 0.32,
         cancelSpawnInterval: 1850,
         cancelLife: [3000, 4500],
         rankBonus: 1.5
       },
       hell: {
         label: '지옥🔥',
-        initialSoldOut: 0.74,
-        maxInitialSoldOut: 0.93,
-        drainInterval: 280,
-        drainMin: 6,
-        drainMax: 14,
-        baseIseonjwa: 0.42,
-        stealProb: 0.30,
-        maxCompleteIseonjwa: 0.52,
+        initialSoldOut: 0.79,
+        maxInitialSoldOut: 0.95,
+        drainInterval: 250,
+        drainMin: 12,
+        drainMax: 22,
+        clickIseonjwa: 0.21,
+        stealTickProb: 0.085,
+        completeIseonjwa: 0.47,
         cancelSpawnInterval: 2200,
         cancelLife: [1900, 3200],
         rankBonus: 3.5
       },
       inferno: {
         label: '불지옥💀',
-        initialSoldOut: 0.81,
-        maxInitialSoldOut: 0.96,
-        drainInterval: 220,
-        drainMin: 8,
-        drainMax: 15,
-        baseIseonjwa: 0.54,
-        stealProb: 0.38,
-        maxCompleteIseonjwa: 0.64,
+        initialSoldOut: 0.85,
+        maxInitialSoldOut: 0.97,
+        drainInterval: 200,
+        drainMin: 14,
+        drainMax: 24,
+        clickIseonjwa: 0.24,
+        stealTickProb: 0.115,
+        completeIseonjwa: 0.54,
         cancelSpawnInterval: 2500,
         cancelLife: [1500, 2400],
         rankBonus: 5.5
@@ -1393,10 +1393,13 @@
 
       CONCERT_INFO.zones.forEach((zone) => {
         const seats = [];
-        // 플로어 VIP는 일반석보다 경쟁률이 조금 더 높음
-        const zoneBias = zone.grade === 'VIP석' ? 0.08 : zone.grade === '휠체어석' ? 0.05 : 0;
+        // 실제 공연처럼 FLOOR VIP석과 1층 구역이 먼저 매진되도록 가중치 부여
+        const zoneBias =
+          zone.grade === 'VIP석' ? 0.13 :
+          zone.grade === '휠체어석' ? 0.10 :
+          zone.floor === '1F' ? 0.04 : 0;
         const soldRatio = isCancelMode
-          ? 0.985
+          ? 0.988
           : Math.min(diff.maxInitialSoldOut, diff.initialSoldOut + zoneBias);
 
         for (let r = 1; r <= zone.rows; r++) {
@@ -1492,25 +1495,32 @@
           });
         });
 
-        // 2) 정규 모드에서 잔여 포도알 빠르게 증발
+        // 2) 정규 모드에서 잔여 포도알 빠르게 증발 (VIP/1층 우선 소진 가중치)
         if (state.settings.mode === 'normal') {
           const countToDrain = diff.drainMin + Math.floor(Math.random() * (diff.drainMax - diff.drainMin + 1));
           const allAvail = [];
           CONCERT_INFO.zones.forEach((z) => {
+            const weight = z.grade === 'VIP석' ? 3 : z.floor === '1F' ? 2 : 1;
             (state.seatMap[z.id] || []).forEach((s) => {
-              if (s.status === 'avail') allAvail.push({ z, s });
+              if (s.status === 'avail') {
+                for (let w = 0; w < weight; w++) {
+                  allAvail.push({ z, s });
+                }
+              }
             });
           });
 
           for (let i = 0; i < countToDrain && allAvail.length > 0; i++) {
             const idx = Math.floor(Math.random() * allAvail.length);
-            const target = allAvail.splice(idx, 1)[0];
-            target.s.status = 'sold';
-            changed = true;
+            const target = allAvail[idx];
+            if (target.s.status === 'avail') {
+              target.s.status = 'sold';
+              changed = true;
+            }
           }
 
-          // 선택 중인 좌석도 낮은 확률로 뺏김 (이선좌 체험)
-          if (state.selectedSeats.length > 0 && Math.random() < diff.stealProb * 0.14) {
+          // 선택 중인 좌석도 확률적으로 뺏김 (이선좌 체험)
+          if (state.selectedSeats.length > 0 && Math.random() < diff.stealTickProb) {
             const stolen = state.selectedSeats.pop();
             const list = state.seatMap[stolen.zoneId] || [];
             const seatObj = list.find((s) => s.row === stolen.row && s.col === stolen.col);
@@ -2005,8 +2015,7 @@
 
       // 클릭 순간 이선좌 확률 판정
       const diff = DIFFICULTY_CFG[state.settings.difficulty];
-      const clickIseonjwaProb = diff.baseIseonjwa * 0.42;
-      if (Math.random() < clickIseonjwaProb) {
+      if (Math.random() < diff.clickIseonjwa) {
         seat.status = 'sold';
         seat.isHotCancel = false;
         state.metrics.iseonjwaCount++;
@@ -2175,7 +2184,7 @@
 
         // '좌석 선택 완료' 누르는 순간 최종 이선좌 판정
         const diff = DIFFICULTY_CFG[state.settings.difficulty];
-        if (Math.random() < diff.maxCompleteIseonjwa * 0.52) {
+        if (Math.random() < diff.completeIseonjwa) {
           const lost = state.selectedSeats.pop();
           const sObj = (state.seatMap[lost.zoneId] || []).find((s) => s.row === lost.row && s.col === lost.col);
           if (sObj) sObj.status = 'sold';
