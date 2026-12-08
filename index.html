@@ -25,6 +25,9 @@
       color: #F3F4F6;
       user-select: none;
     }
+    input, select {
+      user-select: text;
+    }
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
@@ -41,6 +44,7 @@
       from { opacity: 0; transform: translateY(6px); }
       to   { opacity: 1; transform: translateY(0); }
     }
+    /* 좌석 배치도 SVG 구역 인터랙션 */
     .zone-group {
       cursor: pointer;
       transition: transform 0.12s ease, opacity 0.15s ease;
@@ -67,6 +71,7 @@
       from { filter: brightness(1.05); }
       to   { filter: brightness(1.32); }
     }
+    /* 취켓팅 취소표 포도알 애니메이션 */
     .seat-cancel-hot {
       animation: cancelSeatPop 0.85s infinite alternate;
       box-shadow: 0 0 10px rgba(192, 132, 252, 0.85);
@@ -75,6 +80,7 @@
       from { transform: scale(1); }
       to   { transform: scale(1.13); }
     }
+    /* 내부 스크롤바 슬림 디자인 */
     #appContent::-webkit-scrollbar {
       width: 4px;
     }
@@ -141,19 +147,19 @@
         </div>
       </div>
 
-      <!-- 1. 예매 유형 -->
+      <!-- 1. 예매 모드 -->
       <div class="space-y-1.5">
         <label class="text-[11px] font-bold text-gray-400">예매 모드</label>
         <div class="grid grid-cols-3 gap-1.5">
           <button data-set-mode="normal" type="button" class="set-mode-btn py-2 px-2 rounded-xl border text-[11px] font-extrabold transition">🔥 정규 티켓팅</button>
           <button data-set-mode="cancel" type="button" class="set-mode-btn py-2 px-2 rounded-xl border text-[11px] font-extrabold transition">🍇 취켓팅</button>
-          <button data-set-mode="clicktest" type="button" class="set-mode-btn py-2 px-2 rounded-xl border text-[11px] font-extrabold transition">⚡ 정각 광클연습</button>
+          <button data-set-mode="clicktest" type="button" class="set-mode-btn py-2 px-2 rounded-xl border text-[11px] font-extrabold transition">⚡ 정각 광클측정</button>
         </div>
       </div>
 
-      <!-- 2. 난이도 선택 -->
+      <!-- 2. 경쟁 난이도 (보통 · 지옥 · 불지옥 · vs매크로) -->
       <div class="space-y-1.5">
-        <label class="text-[11px] font-bold text-gray-400">경쟁 난이도</label>
+        <label class="text-[11px] font-bold text-gray-400">경쟁 난이도 (입력 제한: 보통 13초 · 지옥 10초 · 불지옥 7초 · vs매크로 5초)</label>
         <div class="grid grid-cols-4 gap-1.5">
           <button data-set-diff="normal" type="button" class="set-diff-btn py-2 px-1 rounded-xl border text-[11px] font-extrabold transition">보통⚡</button>
           <button data-set-diff="hell" type="button" class="set-diff-btn py-2 px-1 rounded-xl border text-[11px] font-extrabold transition">지옥🔥</button>
@@ -173,10 +179,10 @@
         </div>
       </div>
 
-      <!-- 4. 매수 / 보안문자 / 효과음 -->
+      <!-- 4. 매수(1매 고정) / 보안문자 / 효과음 -->
       <div class="grid grid-cols-3 gap-1.5 pt-0.5">
-        <div class="py-2 px-2 rounded-xl bg-[#1A2130] border border-[#2C364E] text-[11px] font-bold text-gray-300 text-center">
-          🎟️ <span id="lblTicketCount">1매 (최대 1매)</span>
+        <div class="py-2 px-2 rounded-xl bg-[#1A2130]/70 border border-[#2C364E] text-[11px] font-bold text-sky-300 text-center">
+          🎟️ 최대 1매 고정
         </div>
         <button id="btnToggleCaptcha" type="button" class="py-2 px-2 rounded-xl bg-[#1A2130] border border-[#2C364E] text-[11px] font-bold text-white btn-press">
           🛡️ 보안문자 <span id="lblCaptchaState">ON</span>
@@ -225,42 +231,9 @@
       </div>
     </div>
 
-    <!-- 범용 안내/결과/이선좌 모달 -->
+    <!-- 범용 안내/결과/이선좌/전석매진 모달 -->
     <div id="modalOverlay" class="hidden fixed inset-0 bg-black/75 backdrop-blur-xs z-[75] flex items-center justify-center p-4">
       <div id="modalCard" class="w-full max-w-[360px] rounded-3xl bg-[#151B28] border border-[#2A344D] p-5 space-y-4 shadow-2xl"></div>
-    </div>
-
-    <!-- 도로명 주소 검색 모달 (배송 티켓 선택 시) -->
-    <div id="addressModal" class="hidden fixed inset-0 bg-black/80 backdrop-blur-xs z-[82] flex items-center justify-center p-4">
-      <div class="w-full max-w-[380px] rounded-3xl bg-[#141925] border border-[#2A344D] p-5 space-y-3.5 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-[10px] font-black text-[#00A7F6]">NOL TICKET ADDRESS</span>
-            <h3 class="text-sm font-black text-white">배송지 도로명 주소 검색</h3>
-          </div>
-          <button id="btnCloseAddressModal" type="button" class="w-7 h-7 rounded-lg bg-[#1F273B] text-gray-300 text-xs font-bold">✕</button>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex gap-1.5">
-            <input id="inputRoadSearch" type="text" placeholder="예: 올림픽로 424 또는 빠른선택 클릭" class="flex-1 px-3 py-2.5 rounded-xl bg-[#0C1018] border border-[#2C354D] text-xs font-bold text-white focus:border-[#00A7F6] focus:outline-none" />
-            <button id="btnSearchRoad" type="button" class="px-3 py-2 rounded-xl bg-[#00A7F6] text-white text-xs font-black btn-press shrink-0">검색</button>
-          </div>
-          <div class="grid grid-cols-1 gap-1.5">
-            <button type="button" data-preset-addr="(05540) 서울 송파구 올림픽로 424 (방이동)" class="preset-addr-btn p-2.5 rounded-xl bg-[#0E121B] hover:border-[#00A7F6] border border-[#252E44] text-left text-[11px] text-gray-200 font-bold">
-              ⚡ (05540) 서울 송파구 올림픽로 424 (올림픽공원)
-            </button>
-            <button type="button" data-preset-addr="(06164) 서울 강남구 영동대로 513 (삼성동)" class="preset-addr-btn p-2.5 rounded-xl bg-[#0E121B] hover:border-[#00A7F6] border border-[#252E44] text-left text-[11px] text-gray-200 font-bold">
-              ⚡ (06164) 서울 강남구 영동대로 513 (코엑스)
-            </button>
-          </div>
-          <input id="inputDetailAddr" type="text" placeholder="상세주소 입력 (예: 101동 1004호)" class="w-full px-3 py-2.5 rounded-xl bg-[#0C1018] border border-[#2C354D] text-xs font-bold text-white focus:border-[#00A7F6] focus:outline-none" />
-        </div>
-
-        <button id="btnConfirmAddress" type="button" class="w-full py-3 rounded-2xl bg-[#00A7F6] hover:bg-[#0295DB] text-white text-xs font-black btn-press">
-          주소 입력 완료
-        </button>
-      </div>
     </div>
 
     <!-- 6자리 랜덤 보안 키패드 결제 오버레이 -->
@@ -274,7 +247,10 @@
           <button id="btnCloseKeypad" type="button" class="w-8 h-8 rounded-xl bg-[#1F273B] text-gray-300 text-xs font-bold flex items-center justify-center btn-press">✕</button>
         </div>
 
+        <!-- 6자리 도트 표시 -->
         <div id="keypadDots" class="flex items-center justify-center gap-3 py-2"></div>
+
+        <!-- 랜덤 숫자 키패드 그리드 -->
         <div id="keypadGrid" class="grid grid-cols-3 gap-2"></div>
       </div>
     </div>
@@ -296,11 +272,13 @@
         { id: 's3', day: 21, dateLabel: '2027년 2월 21일(일)', timeLabel: '17:00', koTimeLabel: '오후 5:00', dayTag: '3회차 · 막콘' }
       ],
       zones: [
+        // FLOOR VIP석 (보라 #A855F7)
         { id: 'F-F1', name: 'FLOOR F1구역', short: 'F1', floor: 'FLOOR', grade: 'VIP석', price: 165000, color: '#A855F7', rows: 8, cols: 10 },
         { id: 'F-F2', name: 'FLOOR F2구역', short: 'F2', floor: 'FLOOR', grade: 'VIP석', price: 165000, color: '#A855F7', rows: 8, cols: 10 },
         { id: 'F-F3', name: 'FLOOR F3구역', short: 'F3', floor: 'FLOOR', grade: 'VIP석', price: 165000, color: '#A855F7', rows: 10, cols: 11 },
         { id: 'F-F4', name: 'FLOOR F4구역', short: 'F4', floor: 'FLOOR', grade: 'VIP석', price: 165000, color: '#A855F7', rows: 10, cols: 11 },
 
+        // 1F 일반석 (블루퍼플 #6366F1)
         { id: '1F-B1U', name: '1층 B1구역 (상)', short: 'B1', floor: '1F', grade: '일반석', price: 143000, color: '#6366F1', rows: 7, cols: 9 },
         { id: '1F-B1L', name: '1층 B1구역 (하)', short: 'B1', floor: '1F', grade: '일반석', price: 143000, color: '#6366F1', rows: 6, cols: 8 },
         { id: '1F-B2U', name: '1층 B2구역 (상)', short: 'B2', floor: '1F', grade: '일반석', price: 143000, color: '#6366F1', rows: 7, cols: 8 },
@@ -313,9 +291,11 @@
         { id: '1F-D2U', name: '1층 D2구역 (상)', short: 'D2', floor: '1F', grade: '일반석', price: 143000, color: '#6366F1', rows: 7, cols: 8 },
         { id: '1F-D2L', name: '1층 D2구역 (하)', short: 'D2', floor: '1F', grade: '일반석', price: 143000, color: '#6366F1', rows: 6, cols: 8 },
 
+        // 1F 휠체어석 (민트 #6EE7B7)
         { id: '1F-WL', name: '1층 휠체어석 (좌)', short: '휠체어', floor: '1F', grade: '휠체어석', price: 99000, color: '#6EE7B7', rows: 2, cols: 4 },
         { id: '1F-WR', name: '1층 휠체어석 (우)', short: '휠체어', floor: '1F', grade: '휠체어석', price: 99000, color: '#6EE7B7', rows: 2, cols: 4 },
 
+        // 2F 일반석 (블루퍼플 #6366F1)
         { id: '2F-A2', name: '2층 A2구역', short: 'A2', floor: '2F', grade: '일반석', price: 143000, color: '#6366F1', rows: 8, cols: 10 },
         { id: '2F-A3', name: '2층 A3구역', short: 'A3', floor: '2F', grade: '일반석', price: 143000, color: '#6366F1', rows: 8, cols: 10 },
         { id: '2F-A4', name: '2층 A4구역', short: 'A4', floor: '2F', grade: '일반석', price: 143000, color: '#6366F1', rows: 8, cols: 10 },
@@ -348,65 +328,70 @@
       ]
     };
 
+    // 난이도 밸런스 (보통⚡ · 지옥🔥 · 불지옥💀 · vs매크로🤖)
     const DIFFICULTY_CFG = {
       normal: {
         label: '보통⚡',
-        initialSoldOut: 0.65,
-        maxInitialSoldOut: 0.85,
-        drainInterval: 380,
-        drainMin: 6,
-        drainMax: 12,
-        baseIseonjwa: 0.25,
-        stealProb: 0.16,
-        maxCompleteIseonjwa: 0.35,
-        cancelSpawnInterval: 1850,
-        cancelLife: [3000, 4500],
+        initialSoldOut: 0.72,
+        maxInitialSoldOut: 0.80,
+        minGuaranteeSeats: 320,
+        drainInterval: 500,
+        drainMin: 8,
+        drainMax: 14,
+        baseIseonjwa: 0.18,
+        stealProb: 0.12,
+        maxCompleteIseonjwa: 0.25,
         step5LimitSec: 13,
+        cancelSpawnInterval: 1700,
+        cancelLife: [3200, 4800],
         rankBonus: 0
       },
       hell: {
         label: '지옥🔥',
-        initialSoldOut: 0.82,
-        maxInitialSoldOut: 0.95,
-        drainInterval: 240,
-        drainMin: 10,
-        drainMax: 18,
-        baseIseonjwa: 0.45,
-        stealProb: 0.32,
-        maxCompleteIseonjwa: 0.55,
-        cancelSpawnInterval: 2200,
-        cancelLife: [1800, 2900],
+        initialSoldOut: 0.85,
+        maxInitialSoldOut: 0.90,
+        minGuaranteeSeats: 160,
+        drainInterval: 400,
+        drainMin: 6,
+        drainMax: 11,
+        baseIseonjwa: 0.30,
+        stealProb: 0.20,
+        maxCompleteIseonjwa: 0.36,
         step5LimitSec: 10,
+        cancelSpawnInterval: 2000,
+        cancelLife: [2200, 3400],
         rankBonus: 2.0
       },
       inferno: {
         label: '불지옥💀',
-        initialSoldOut: 0.90,
-        maxInitialSoldOut: 0.98,
-        drainInterval: 170,
-        drainMin: 14,
-        drainMax: 24,
-        baseIseonjwa: 0.60,
-        stealProb: 0.45,
-        maxCompleteIseonjwa: 0.68,
-        cancelSpawnInterval: 2600,
-        cancelLife: [1300, 2100],
+        initialSoldOut: 0.92,
+        maxInitialSoldOut: 0.95,
+        minGuaranteeSeats: 85,
+        drainInterval: 350,
+        drainMin: 4,
+        drainMax: 8,
+        baseIseonjwa: 0.42,
+        stealProb: 0.28,
+        maxCompleteIseonjwa: 0.48,
         step5LimitSec: 7,
+        cancelSpawnInterval: 2300,
+        cancelLife: [1500, 2400],
         rankBonus: 4.0
       },
       macro: {
         label: 'vs매크로🤖',
-        initialSoldOut: 0.955,
-        maxInitialSoldOut: 0.994,
-        drainInterval: 110,
-        drainMin: 16,
-        drainMax: 30,
-        baseIseonjwa: 0.75,
-        stealProb: 0.60,
-        maxCompleteIseonjwa: 0.82,
-        cancelSpawnInterval: 3000,
-        cancelLife: [800, 1400],
+        initialSoldOut: 0.962,
+        maxInitialSoldOut: 0.978,
+        minGuaranteeSeats: 42,
+        drainInterval: 300,
+        drainMin: 3,
+        drainMax: 5,
+        baseIseonjwa: 0.55,
+        stealProb: 0.36,
+        maxCompleteIseonjwa: 0.60,
         step5LimitSec: 5,
+        cancelSpawnInterval: 2600,
+        cancelLife: [1100, 1800],
         rankBonus: 6.5
       }
     };
@@ -414,53 +399,62 @@
     /* =========================================================================
        2. 전역 상태(State) 및 유틸리티
        ========================================================================= */
-    const STORAGE_KEY_NICK = 'cp_ticket_nick_v2';
-    const STORAGE_KEY_RANK = 'cp_ticket_ranks_v2';
+    const STORAGE_KEY_NICK = 'cp_ticket_nick_v3';
+    const STORAGE_KEY_RANK = 'cp_ticket_ranks_v3';
 
     const state = {
       nickname: localStorage.getItem(STORAGE_KEY_NICK) || '',
       step: 1,
       settings: {
-        mode: 'normal',
-        difficulty: 'hell',
-        countdownSec: 5,
-        ticketCount: 1,
+        mode: 'normal',        // 'normal' | 'cancel' | 'clicktest'
+        difficulty: 'hell',    // 'normal' | 'hell' | 'inferno' | 'macro'
+        countdownSec: 5,       // 0 | 3 | 5 | 10
+        ticketCount: 1,        // 회당 최대 1매 고정
         captchaEnabled: true,
         soundEnabled: true
       },
+      // Step 1 오픈 대기 & 정각 광클 테스트
       step1Consent: false,
-      countdownState: 'idle',
+      countdownState: 'idle',  // 'idle' | 'counting' | 'open'
       openTargetPerf: 0,
       openAtPerf: 0,
+      clickTestHistory: [],
 
+      // Step 2 대기열
       queueInitial: 0,
       queueCurrent: 0,
 
+      // Step 3-A 날짜/회차 & Step 3-B 보안문자
       selectedSessionId: 's1',
       captchaAnswer: '',
 
-      seatMode: 'map',
-      floorFilter: 'ALL',
+      // Step 4 좌석 선택
+      seatMode: 'map',         // 'map' | 'auto'
+      floorFilter: 'ALL',      // 'ALL' | 'FLOOR' | '1F' | '2F'
       activeZoneId: null,
       seatMap: {},
       selectedSeats: [],
-      soldOutModalShown: false,
       autoGrade: 'VIP석',
+      seatEnteredPerf: 0,
+      soldOutModalShown: false,
       seatHoldDeadlinePerf: 0,
       seatHoldRemainSec: 480,
 
-      // Step 5 놀티켓 예매자 정보 & 수령방법 & 결제
-      priceConfirmedQty: 0,
-      bookerBirth: '',
-      bookerPhone: '',
-      bookerEmail: '',
-      deliveryMethod: 'onsite', // 'onsite' (현장수령) | 'delivery' (배송 3,700원)
-      receiverName: '',
-      receiverPhone: '',
-      receiverAltPhone: '',
-      receiverAddress: '',
-
-      paymentMethod: 'card',
+      // Step 5 놀티켓 예매자 정보 & 수령 & 결제
+      priceQtySelected: 0,
+      bookerInfo: {
+        birth: '',
+        phone: '',
+        email: ''
+      },
+      deliveryMethod: 'onsite', // 'onsite' | 'delivery'
+      recipientInfo: {
+        name: '',
+        phone: '',
+        subPhone: '',
+        address: ''
+      },
+      paymentMethod: 'card',    // 'card' | 'easypay'
       selectedCardCompany: 'KB국민카드',
       cardInstallment: '0',
       selectedEasyPay: '쿠페이',
@@ -473,6 +467,7 @@
       pinInput: '',
       isPayingLock: false,
 
+      // 측정 기록
       metrics: {
         flowStart: 0,
         openReactionMs: 0,
@@ -487,13 +482,14 @@
         totalDurationSec: 0
       },
 
+      // 활성 타이머/인터벌 핸들
       timers: {
         rafClock: null,
         queueInterval: null,
         seatDrainInterval: null,
         cancelSpawnInterval: null,
         holdInterval: null,
-        step5LimitTimeout: null
+        step5LimitTimer: null
       }
     };
 
@@ -512,19 +508,25 @@
       return String(Math.floor(n)).padStart(3, '0');
     }
 
+    function clearStep5LimitTimer() {
+      if (state.timers.step5LimitTimer) {
+        clearTimeout(state.timers.step5LimitTimer);
+        state.timers.step5LimitTimer = null;
+      }
+    }
+
     function clearAllTimers() {
       if (state.timers.rafClock) cancelAnimationFrame(state.timers.rafClock);
       if (state.timers.queueInterval) clearInterval(state.timers.queueInterval);
       if (state.timers.seatDrainInterval) clearInterval(state.timers.seatDrainInterval);
       if (state.timers.cancelSpawnInterval) clearInterval(state.timers.cancelSpawnInterval);
       if (state.timers.holdInterval) clearInterval(state.timers.holdInterval);
-      if (state.timers.step5LimitTimeout) clearTimeout(state.timers.step5LimitTimeout);
+      clearStep5LimitTimer();
       state.timers.rafClock = null;
       state.timers.queueInterval = null;
       state.timers.seatDrainInterval = null;
       state.timers.cancelSpawnInterval = null;
       state.timers.holdInterval = null;
-      state.timers.step5LimitTimeout = null;
     }
 
     /* =========================================================================
@@ -568,7 +570,7 @@
     })();
 
     /* =========================================================================
-       4. 토스트 & 범용 모달
+       4. 토스트 & 범용 모달 & 전석 매진 모달
        ========================================================================= */
     function showToast(msg, type = 'info') {
       const container = $('#toastContainer');
@@ -618,6 +620,51 @@
         SoundFX.click();
         overlay.classList.add('hidden');
         if (typeof onConfirm === 'function') onConfirm();
+      };
+    }
+
+    function showSoldOutModal() {
+      if (state.soldOutModalShown) return;
+      state.soldOutModalShown = true;
+      SoundFX.error();
+
+      const overlay = $('#modalOverlay');
+      const card = $('#modalCard');
+      card.innerHTML = `
+        <div class="space-y-2 text-center pt-1">
+          <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-300 text-[11px] font-black">
+            전석 매진
+          </span>
+          <h3 class="text-lg font-black text-white tracking-tight">센둥이들 보러 안갈거야!?</h3>
+          <p class="text-xs text-gray-300">이거 첫콘인데 성공해야겠지?</p>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button id="btnSoldOutRestart" type="button" class="w-full py-3.5 rounded-2xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-xs font-black shadow-lg shadow-rose-500/25 btn-press flex items-center justify-center gap-1.5">
+            <span>🔄 처음부터 다시 도전하기</span>
+          </button>
+          <button id="btnSoldOutSwitchCancel" type="button" class="w-full py-3.5 rounded-2xl bg-[#1E2536] hover:bg-[#273147] border border-[#323E5B] text-gray-100 text-xs font-black btn-press flex items-center justify-center gap-1.5">
+            <span>🍇 이 자리에서 취켓팅(취소표) 도전</span>
+          </button>
+        </div>
+      `;
+      overlay.classList.remove('hidden');
+
+      $('#btnSoldOutRestart').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+        resetSimulation(false);
+      };
+
+      $('#btnSoldOutSwitchCancel').onclick = () => {
+        SoundFX.click();
+        overlay.classList.add('hidden');
+        state.settings.mode = 'cancel';
+        state.soldOutModalShown = false;
+        syncSettingsUI();
+        startSeatSimulationLoops();
+        updateStep4DynamicUI();
+        showToast('🍇 취켓팅 모드 전환! 풀리는 취소표를 노리세요.', 'info');
       };
     }
 
@@ -672,7 +719,6 @@
           active ? 'bg-[#00A7F6]/20 border-[#00A7F6] text-white' : 'bg-[#0E121B] border-[#262F45] text-gray-400'
         }`;
       });
-      $('#lblTicketCount').textContent = '1매 (최대 1매)';
       $('#lblCaptchaState').textContent = state.settings.captchaEnabled ? 'ON' : 'OFF';
       $('#lblSoundState').textContent = state.settings.soundEnabled ? 'ON' : 'OFF';
     }
@@ -728,14 +774,13 @@
     }
 
     /* =========================================================================
-       6. STEP 1: 공연 상세 · 서버 시계 · 동의 후 '이름 확인 및 구매 시작' -> '티켓 예매하기'
+       6. STEP 1: 공연 상세 · 서버 시계 · 실전 꿀팁 · 정각 광클 측정 통합
        ========================================================================= */
     function resetSimulation(autoStartCountdown = false) {
       clearAllTimers();
       closeSettingsDrawer();
       $('#modalOverlay').classList.add('hidden');
       $('#keypadOverlay').classList.add('hidden');
-      $('#addressModal').classList.add('hidden');
       const footerEl = $('#appFooter');
       if (footerEl) footerEl.classList.remove('hidden');
 
@@ -751,17 +796,11 @@
       state.floorFilter = 'ALL';
       state.soldOutModalShown = false;
 
-      // 재도전 시 Step 5 예매자 정보 & 배송지 입력칸 모두 초기화
-      state.priceConfirmedQty = 0;
-      state.bookerBirth = '';
-      state.bookerPhone = '';
-      state.bookerEmail = '';
+      // Step 5 입력칸 완전 초기화
+      state.priceQtySelected = 0;
+      state.bookerInfo = { birth: '', phone: '', email: '' };
       state.deliveryMethod = 'onsite';
-      state.receiverName = '';
-      state.receiverPhone = '';
-      state.receiverAltPhone = '';
-      state.receiverAddress = '';
-
+      state.recipientInfo = { name: '', phone: '', subPhone: '', address: '' };
       state.agreeAllTerms = false;
       state.agreeSubTerms = { refund: false, privacy: false, antiScalp: false };
       state.pinInput = '';
@@ -785,15 +824,11 @@
     }
 
     function renderStep1() {
-      const diffInfo = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.normal;
-      const modeBadge = state.settings.mode === 'cancel'
-        ? '🍇 취켓팅 모드'
-        : state.settings.mode === 'clicktest'
-        ? '⚡ 정각 광클연습'
-        : '🔥 정규 오픈';
+      const diffInfo = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
+      const isClickTest = state.settings.mode === 'clicktest';
 
       setHeader({
-        title: '공연 상세 · 오픈 대기',
+        title: isClickTest ? '정각 광클 반응속도 측정' : '공연 상세 · 오픈 대기',
         showBack: false,
         progressPct: 16
       });
@@ -802,27 +837,32 @@
       content.scrollTop = 0;
       content.innerHTML = `
         <div class="p-4 space-y-3.5 step-enter">
-          <!-- 상단 빠른 모드 전환 바 (통합 기능) -->
-          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#111622] border border-[#232B3E]">
-            <button data-quick-mode="normal" type="button" class="quick-mode-btn py-2 rounded-xl text-[11px] font-black transition ${state.settings.mode === 'normal' ? 'bg-[#00A7F6] text-white shadow' : 'text-gray-400 hover:text-white'}">
-              🔥 정규 티켓팅
-            </button>
-            <button data-quick-mode="cancel" type="button" class="quick-mode-btn py-2 rounded-xl text-[11px] font-black transition ${state.settings.mode === 'cancel' ? 'bg-purple-600 text-white shadow' : 'text-gray-400 hover:text-white'}">
-              🍇 취켓팅
-            </button>
-            <button data-quick-mode="clicktest" type="button" class="quick-mode-btn py-2 rounded-xl text-[11px] font-black transition ${state.settings.mode === 'clicktest' ? 'bg-amber-500 text-gray-950 shadow' : 'text-gray-400 hover:text-white'}">
-              ⚡ 정각 광클측정
-            </button>
+          <!-- 상단 모드 빠른 전환 탭 (정규 · 취켓팅 · 정각 광클측정) -->
+          <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#111622] border border-[#222B3F]">
+            ${[
+              { id: 'normal', label: '🔥 정규 티켓팅' },
+              { id: 'cancel', label: '🍇 취켓팅' },
+              { id: 'clicktest', label: '⚡ 정각 광클측정' }
+            ].map((m) => `
+              <button data-quick-mode="${m.id}" type="button" class="quick-mode-btn py-2 px-1.5 rounded-xl text-[11px] font-black transition ${
+                state.settings.mode === m.id ? 'bg-[#00A7F6] text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'
+              }">
+                ${m.label}
+              </button>
+            `).join('')}
           </div>
 
+          <!-- 공연 포스터 요약 카드 -->
           <div class="p-4 rounded-3xl bg-gradient-to-br from-[#192236] via-[#131927] to-[#0F131D] border border-[#27324B] space-y-3">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-md bg-[#00A7F6] text-white text-[10px] font-black">단독판매</span>
-                <span class="px-2 py-0.5 rounded-md bg-white/10 text-gray-200 text-[10px] font-bold">${modeBadge}</span>
+                <span class="px-2 py-0.5 rounded-md bg-white/10 text-gray-200 text-[10px] font-bold">
+                  ${isClickTest ? '⚡ 광클 반응 측정' : state.settings.mode === 'cancel' ? '🍇 취켓팅 모드' : '🔥 정규 오픈'}
+                </span>
               </div>
               <span class="px-2 py-0.5 rounded-md bg-purple-500/20 border border-purple-400/30 text-purple-200 text-[10px] font-extrabold">
-                난이도 ${diffInfo.label} · ${state.settings.ticketCount}매
+                난이도 ${diffInfo.label} · 1매
               </span>
             </div>
 
@@ -847,6 +887,7 @@
             </div>
           </div>
 
+          <!-- 쿠팡플레이 실시간 서버 시간 카드 -->
           <div class="p-4 rounded-3xl bg-[#11151F] border border-[#242C3F] space-y-3 shadow-lg">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
@@ -873,6 +914,23 @@
             </div>
           </div>
 
+          ${isClickTest && state.clickTestHistory.length > 0 ? `
+            <div class="p-3.5 rounded-2xl bg-[#131824] border border-[#252E44] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-black text-amber-300">⚡ 최근 정각 클릭 반응속도 기록</span>
+                <span class="text-[11px] font-bold text-gray-400">최고 ${Math.min(...state.clickTestHistory)}ms</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${state.clickTestHistory.slice(-5).reverse().map((ms, i) => `
+                  <span class="px-2.5 py-1 rounded-lg bg-[#0C1018] border border-[#242D42] text-[11px] font-black tabular-nums ${i === 0 ? 'text-emerald-400 border-emerald-500/40' : 'text-gray-300'}">
+                    ${ms}ms
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- 사전 동의 체크박스 -->
           <label class="p-3.5 rounded-2xl bg-[#131824] border border-[#252E44] flex items-start gap-2.5 cursor-pointer">
             <input id="chkStep1Consent" type="checkbox" ${state.step1Consent ? 'checked' : ''} class="mt-0.5 w-4 h-4 rounded accent-[#00A7F6]" />
             <div class="text-xs leading-relaxed">
@@ -884,19 +942,20 @@
           </label>
 
           <!-- 결제수단 사전 등록 · 실전 꿀팁 카드 -->
-          <div class="p-4 rounded-2xl bg-[#11151F] border border-[#242C3F] space-y-2.5">
+          <div class="p-4 rounded-2xl bg-[#131824] border border-[#252E44] space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-black text-[#38BDF8]">💳 결제수단 사전 등록 · 실전 꿀팁</span>
-              <span class="text-[10.5px] font-extrabold text-amber-400">무통장 · 휴대폰 불가</span>
+              <span class="text-[11px] font-extrabold text-amber-400">무통장 · 휴대폰 불가</span>
             </div>
-            <div class="space-y-2 text-[11.5px] text-gray-200 leading-relaxed">
+
+            <div class="space-y-2 text-[11.5px] text-gray-300 leading-relaxed">
               <p>
-                <strong class="text-white">1. 쿠페이(쿠팡 앱) 등록:</strong> 쿠팡 앱 → <span class="text-[#38BDF8] font-bold">마이쿠팡</span> → <span class="text-[#38BDF8] font-bold">결제수단·쿠페이 관리</span> → 신용/체크카드 등록 및 결제 비밀번호 설정
+                <strong class="text-white">1. 쿠페이(쿠팡 앱) 등록:</strong> 쿠팡 앱 → <span class="text-[#38BDF8] font-bold">마이쿠팡 → 결제수단·쿠페이 관리</span> → 신용/체크카드 등록 및 결제 비밀번호 설정
               </p>
               <p>
                 <strong class="text-white">2. 모바일 앱카드 준비(추천):</strong> 쿠플 콘서트 결제는 쿠팡 등록 카드와 별개로 <span class="text-purple-300 font-bold">신용카드 앱카드(KB Pay·현대·삼성·신한 등)</span> 또는 <span class="text-purple-300 font-bold">간편결제</span>가 가장 빠릅니다.
               </p>
-              <p class="text-[11px] text-gray-400">
+              <p class="text-[11px] text-gray-400 pt-0.5">
                 ※ 티켓팅 전 앱카드 로그인·생체인증을 미리 켜두고, 선택한 카드사와 실제 결제 카드가 동일해야 정상 승인됩니다.
               </p>
             </div>
@@ -908,8 +967,9 @@
         btn.onclick = () => {
           SoundFX.click();
           state.settings.mode = btn.dataset.quickMode;
+          state.countdownState = 'idle';
           syncSettingsUI();
-          resetSimulation(false);
+          renderStep1();
         };
       });
 
@@ -926,6 +986,7 @@
     function updateStep1Footer() {
       const footer = $('#appFooter');
       if (!footer || state.step !== 1) return;
+      const isClickTest = state.settings.mode === 'clicktest';
 
       if (state.countdownState === 'idle') {
         footer.innerHTML = `
@@ -934,7 +995,7 @@
               ? 'bg-[#00A7F6] hover:bg-[#0295DB] text-white shadow-lg shadow-sky-500/25'
               : 'bg-[#1D2436] text-gray-400'
           }">
-            이름 확인 및 구매 시작 (${state.settings.countdownSec}초 대기)
+            ${isClickTest ? `정각 광클 측정 시작 (${state.settings.countdownSec}초 대기)` : `이름 확인 및 구매 시작 (${state.settings.countdownSec}초 대기)`}
           </button>
         `;
         $('#btnStartOpenWait').onclick = () => {
@@ -977,23 +1038,28 @@
         </button>
       `;
       $('#btnTicketBookNow').onclick = () => {
-        SoundFX.click();
         const nowPerf = performance.now();
-        state.metrics.openReactionMs = Math.max(12, Math.round(nowPerf - (state.openAtPerf || nowPerf)));
-        state.metrics.flowStart = nowPerf;
-        if (state.settings.mode === 'clicktest') {
-          const ms = state.metrics.openReactionMs;
-          const tier = ms <= 90 ? 'GOD TIER (1열 확정급)' : ms <= 160 ? 'PRO (최상위 광클)' : ms <= 250 ? 'GOOD (안정권)' : 'SLOW (조금 더 빠르게!)';
+        const reactionMs = Math.max(12, Math.round(nowPerf - (state.openAtPerf || nowPerf)));
+
+        if (isClickTest) {
+          SoundFX.success();
+          state.clickTestHistory.push(reactionMs);
+          state.countdownState = 'idle';
+          const gradeTxt = reactionMs <= 160 ? '🔥 신의 손급 반응!' : reactionMs <= 240 ? '⚡ 실전 합격권!' : '💪 조금 더 빠르게!';
           showCustomModal({
-            badge: '⚡ 정각 광클 반응속도 측정',
-            title: `반응속도 ${ms}ms (${(ms / 1000).toFixed(3)}초)`,
-            message: `판정 등급: ${tier}\n\n정각 00:00.000 정각 오픈 순간 버튼을 누른 순수 반응속도입니다.`,
+            badge: '⚡ 광클 반응속도 결과',
+            title: `${reactionMs} ms (${(reactionMs / 1000).toFixed(3)}초)`,
+            message: `${gradeTxt}\n정각 00:00.000 활성화 직후 클릭까지 걸린 순수 반응속도입니다.`,
             btnText: '다시 측정하기',
-            accent: 'amber',
-            onConfirm: () => resetSimulation(false)
+            accent: 'sky',
+            onConfirm: () => renderStep1()
           });
           return;
         }
+
+        SoundFX.click();
+        state.metrics.openReactionMs = reactionMs;
+        state.metrics.flowStart = nowPerf;
         enterStep2Queue();
       };
     }
@@ -1184,7 +1250,7 @@
     }
 
     /* =========================================================================
-       8. STEP 3-A: 달력형 관람 날짜/회차 선택
+       8. STEP 3-A: 달력형 관람 날짜/회차 선택 -> 보라색 '선택 >' 클릭
        ========================================================================= */
     function enterStep3SessionSelect() {
       state.step = 3;
@@ -1330,14 +1396,14 @@
           } else {
             state.metrics.step3Duration = (performance.now() - state.metrics.step3Start) / 1000;
             state.metrics.step3Start = 0;
-            enterStep4SeatSelection();
+            enterStep4SeatSelection(true);
           }
         };
       }
     }
 
     /* =========================================================================
-       9. STEP 3-B: 안심예매 보안문자 (순수 영문 전용)
+       9. STEP 3-B: 부정예매 방지 문자 (숫자 제외 순수 영문 대문자 6자리)
        ========================================================================= */
     function generateCaptchaCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1402,7 +1468,7 @@
           <div class="p-5 rounded-3xl bg-[#131824] border border-[#263047] space-y-4 shadow-xl">
             <div class="text-center space-y-1">
               <span class="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-black">부정예매 방지</span>
-              <h2 class="text-base font-black text-white">문자를 입력해 주세요</h2>
+              <h2 class="text-base font-black text-white">영문 문자를 입력해 주세요</h2>
               <p class="text-[11px] text-gray-400">영문 대소문자 구분 없이 6자리를 입력하면 좌석 선택으로 이동합니다.</p>
             </div>
 
@@ -1447,7 +1513,7 @@
         const val = (inputEl.value || '').trim().toUpperCase();
         if (val !== state.captchaAnswer) {
           SoundFX.error();
-          showToast('보안문자가 일치하지 않습니다. 다시 입력해 주세요!', 'error');
+          showToast('보안문자가 일치하지 않습니다. 영문 6자리를 다시 입력해 주세요!', 'error');
           inputEl.value = '';
           drawCaptchaCanvas(generateCaptchaCode());
           inputEl.focus();
@@ -1456,7 +1522,7 @@
         SoundFX.click();
         state.metrics.step3Duration = (performance.now() - state.metrics.step3Start) / 1000;
         state.metrics.step3Start = 0;
-        enterStep4SeatSelection();
+        enterStep4SeatSelection(true);
       };
 
       inputEl.onkeydown = (e) => {
@@ -1472,16 +1538,17 @@
     }
 
     /* =========================================================================
-       10. STEP 4: 올림픽홀 좌석 생성 및 실시간 소진 / 취켓팅 엔진
+       10. STEP 4: 올림픽홀 좌석 생성 및 실시간 소진 / 전석 매진 판정
        ========================================================================= */
     function initSeatInventory() {
-      const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
       const isCancelMode = state.settings.mode === 'cancel';
       state.seatMap = {};
+      state.soldOutModalShown = false;
 
       CONCERT_INFO.zones.forEach((zone) => {
         const seats = [];
-        const zoneBias = zone.grade === 'VIP석' ? 0.08 : zone.grade === '휠체어석' ? 0.05 : 0;
+        const zoneBias = zone.grade === 'VIP석' ? 0.025 : zone.grade === '휠체어석' ? 0.015 : 0;
         const soldRatio = isCancelMode
           ? 0.985
           : Math.min(diff.maxInitialSoldOut, diff.initialSoldOut + zoneBias);
@@ -1513,6 +1580,22 @@
 
         state.seatMap[zone.id] = seats;
       });
+
+      // 정규 모드 진입 시 최소 잔여 좌석 보장 (보안문자 직후 즉시 0석 매진 방지)
+      if (!isCancelMode) {
+        const minGuarantee = diff.minGuaranteeSeats || 100;
+        let currentAvail = getTotalRemainingSeats();
+        while (currentAvail < minGuarantee) {
+          const rz = CONCERT_INFO.zones[Math.floor(Math.random() * CONCERT_INFO.zones.length)];
+          const soldSeats = (state.seatMap[rz.id] || []).filter((s) => s.status === 'sold');
+          if (soldSeats.length > 0) {
+            soldSeats[Math.floor(Math.random() * soldSeats.length)].status = 'avail';
+            currentAvail++;
+          } else {
+            break;
+          }
+        }
+      }
     }
 
     function getZoneRemainCount(zoneId) {
@@ -1520,80 +1603,13 @@
       return list.filter((s) => s.status === 'avail' || s.status === 'selected').length;
     }
 
+    function getTotalRemainingSeats() {
+      return CONCERT_INFO.zones.reduce((acc, z) => acc + getZoneRemainCount(z.id), 0);
+    }
+
     function zoneHasHotCancel(zoneId) {
       const list = state.seatMap[zoneId] || [];
       return list.some((s) => s.status === 'avail' && s.isHotCancel);
-    }
-
-    function getTotalRemainSeats() {
-      let total = 0;
-      CONCERT_INFO.zones.forEach((z) => {
-        total += getZoneRemainCount(z.id);
-      });
-      return total;
-    }
-
-    function showSoldOutChallengeModal() {
-      if (state.soldOutModalShown) return;
-      state.soldOutModalShown = true;
-      SoundFX.error();
-
-      const overlay = $('#modalOverlay');
-      const card = $('#modalCard');
-      card.innerHTML = `
-        <div class="space-y-2 text-center pt-1">
-          <span class="inline-block px-3 py-1 rounded-full bg-rose-500/20 text-rose-400 text-[11px] font-black">
-            전석 매진
-          </span>
-          <h3 class="text-xl font-black text-white tracking-tight">센둥이들 보러 안갈거야!?</h3>
-          <p class="text-xs text-gray-300 font-semibold">이거 첫콘인데 성공해야겠지?</p>
-        </div>
-
-        <div class="space-y-2.5 pt-2">
-          <button id="btnSoldOutRestart" type="button" class="w-full py-3.5 rounded-2xl bg-[#E11D48] hover:bg-[#BE123C] text-white text-sm font-black flex items-center justify-center gap-1.5 shadow-lg shadow-rose-600/25 btn-press">
-            <span>🔄</span>
-            <span>처음부터 다시 도전하기</span>
-          </button>
-          <button id="btnSoldOutToCancel" type="button" class="w-full py-3.5 rounded-2xl bg-[#1A202E] hover:bg-[#232B3E] border border-[#2F3952] text-gray-100 text-sm font-black flex items-center justify-center gap-1.5 btn-press">
-            <span>🍇</span>
-            <span>이 자리에서 취켓팅(취소표) 도전</span>
-          </button>
-        </div>
-      `;
-      overlay.classList.remove('hidden');
-
-      $('#btnSoldOutRestart').onclick = () => {
-        SoundFX.click();
-        overlay.classList.add('hidden');
-        resetSimulation(false);
-      };
-
-      $('#btnSoldOutToCancel').onclick = () => {
-        SoundFX.click();
-        overlay.classList.add('hidden');
-        state.settings.mode = 'cancel';
-        state.soldOutModalShown = false;
-        syncSettingsUI();
-        // 현재 좌석 배치도 자리 그대로에서 즉시 취소표 생성 루프 가동
-        if (state.timers.cancelSpawnInterval) clearInterval(state.timers.cancelSpawnInterval);
-        const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.normal;
-        state.timers.cancelSpawnInterval = setInterval(() => {
-          if (state.step !== 4) return;
-          const randomZone = CONCERT_INFO.zones[Math.floor(Math.random() * CONCERT_INFO.zones.length)];
-          const soldList = (state.seatMap[randomZone.id] || []).filter((s) => s.status === 'sold');
-          if (soldList.length > 0) {
-            const pick = soldList[Math.floor(Math.random() * soldList.length)];
-            const life = diff.cancelLife[0] + Math.random() * (diff.cancelLife[1] - diff.cancelLife[0]);
-            pick.status = 'avail';
-            pick.isHotCancel = true;
-            pick.cancelExpireAt = performance.now() + life;
-            updateStep4DynamicUI();
-          }
-        }, Math.max(900, Math.floor(diff.cancelSpawnInterval * 0.75)));
-
-        showToast('🍇 취켓팅 모드로 전환! 반짝이는 취소표를 바로 잡으세요!', 'success');
-        updateStep4DynamicUI();
-      };
     }
 
     function startSeatSimulationLoops() {
@@ -1601,10 +1617,13 @@
       if (state.timers.cancelSpawnInterval) clearInterval(state.timers.cancelSpawnInterval);
       if (state.timers.holdInterval) clearInterval(state.timers.holdInterval);
 
-      const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
 
-      state.seatHoldDeadlinePerf = performance.now() + 8 * 60 * 1000;
-      state.seatHoldRemainSec = 480;
+      if (!state.seatHoldDeadlinePerf || state.seatHoldRemainSec <= 0) {
+        state.seatHoldDeadlinePerf = performance.now() + 8 * 60 * 1000;
+        state.seatHoldRemainSec = 480;
+      }
+
       state.timers.holdInterval = setInterval(() => {
         const rem = Math.max(0, Math.ceil((state.seatHoldDeadlinePerf - performance.now()) / 1000));
         state.seatHoldRemainSec = rem;
@@ -1629,11 +1648,13 @@
         }
       }, 250);
 
+      // Step 4뿐 아니라 Step 5 예매자 입력 중에도 뒤쪽 좌석 소진 계속 진행
       state.timers.seatDrainInterval = setInterval(() => {
         if (state.step !== 4 && state.step !== 5) return;
         const now = performance.now();
         let changed = false;
 
+        // 1) 만료된 취켓팅 취소표 회수
         CONCERT_INFO.zones.forEach((z) => {
           const list = state.seatMap[z.id] || [];
           list.forEach((s) => {
@@ -1646,6 +1667,7 @@
           });
         });
 
+        // 2) 정규 모드에서 잔여 포도알 소진
         if (state.settings.mode === 'normal') {
           const countToDrain = diff.drainMin + Math.floor(Math.random() * (diff.drainMax - diff.drainMin + 1));
           const allAvail = [];
@@ -1662,6 +1684,7 @@
             changed = true;
           }
 
+          // Step 4에서 좌석 고민 중일 때 선택 중인 좌석 뺏김(이선좌)
           if (state.step === 4 && state.selectedSeats.length > 0 && Math.random() < diff.stealProb * 0.14) {
             const stolen = state.selectedSeats.pop();
             const list = state.seatMap[stolen.zoneId] || [];
@@ -1673,10 +1696,11 @@
             changed = true;
           }
 
-          // 정규 티켓팅 중 좌석 선택 화면(Step 4)에서 잔여석이 0석이 되면 전석 매진 팝업 호출
-          if (state.step === 4 && getTotalRemainSeats() === 0) {
+          // 진입 후 최소 0.8초 유예 이후 전석 매진 판정
+          const elapsedSinceStep4 = now - (state.seatEnteredPerf || now);
+          if (state.step === 4 && elapsedSinceStep4 >= 800 && getTotalRemainingSeats() === 0 && !state.soldOutModalShown) {
             updateStep4DynamicUI();
-            showSoldOutChallengeModal();
+            showSoldOutModal();
             return;
           }
         }
@@ -1684,9 +1708,10 @@
         if (changed && state.step === 4) updateStep4DynamicUI();
       }, diff.drainInterval);
 
+      // 취켓팅 모드 취소표 생성 루프
       if (state.settings.mode === 'cancel') {
         state.timers.cancelSpawnInterval = setInterval(() => {
-          if (state.step !== 4) return;
+          if (state.step !== 4 && state.step !== 5) return;
           const randomZone = CONCERT_INFO.zones[Math.floor(Math.random() * CONCERT_INFO.zones.length)];
           const soldList = (state.seatMap[randomZone.id] || []).filter((s) => s.status === 'sold');
           if (soldList.length > 0) {
@@ -1695,19 +1720,33 @@
             pick.status = 'avail';
             pick.isHotCancel = true;
             pick.cancelExpireAt = performance.now() + life;
-            updateStep4DynamicUI();
+            if (state.step === 4) updateStep4DynamicUI();
           }
         }, diff.cancelSpawnInterval);
       }
     }
 
-    function enterStep4SeatSelection() {
+    function enterStep4SeatSelection(reinitSeats = true) {
       state.step = 4;
-      state.metrics.step4Start = performance.now();
-      if (!state.seatMap || Object.keys(state.seatMap).length === 0) {
+      state.seatEnteredPerf = performance.now();
+      if (reinitSeats) {
+        state.metrics.step4Start = performance.now();
         initSeatInventory();
+        startSeatSimulationLoops();
+      } else {
+        // Step 5에서 이선좌로 돌아온 경우: 추가 좌석 15~30석 추가 소진 반영
+        const extraDrain = 15 + Math.floor(Math.random() * 16);
+        const allAvail = [];
+        CONCERT_INFO.zones.forEach((z) => {
+          (state.seatMap[z.id] || []).forEach((s) => {
+            if (s.status === 'avail') allAvail.push(s);
+          });
+        });
+        for (let i = 0; i < extraDrain && allAvail.length > 0; i++) {
+          const idx = Math.floor(Math.random() * allAvail.length);
+          allAvail.splice(idx, 1)[0].status = 'sold';
+        }
       }
-      startSeatSimulationLoops();
 
       const session = CONCERT_INFO.sessions.find((s) => s.id === state.selectedSessionId) || CONCERT_INFO.sessions[0];
 
@@ -1726,7 +1765,7 @@
         progressPct: 74,
         rightHtml: `
           <span id="holdTimerDisplay" class="px-2 py-1 rounded-lg bg-rose-500/15 border border-rose-500/35 text-[11px] font-black text-rose-300 tabular-nums">
-            08:00
+            ${pad2(Math.floor(state.seatHoldRemainSec / 60))}:${pad2(state.seatHoldRemainSec % 60)}
           </span>
         `
       });
@@ -1739,7 +1778,7 @@
             <div class="min-w-0">
               <div class="text-[11px] font-bold text-gray-400 truncate">${session.dateLabel} · ${session.timeLabel}</div>
               <div class="text-xs font-extrabold text-white mt-0.5">
-                선택 매수: <span class="text-[#00A7F6]">${state.selectedSeats.length}/${state.settings.ticketCount}매</span>
+                선택 매수: <span class="text-[#00A7F6]">${state.selectedSeats.length}/1매</span>
               </div>
             </div>
             <div class="flex rounded-xl bg-[#0B0E15] p-1 border border-[#232B3E] shrink-0">
@@ -1766,9 +1805,10 @@
 
       updateStep4DynamicUI();
 
-      // Step 5에서 10초 초과 이선좌 등으로 복귀했을 때 이미 전석 매진 상태라면 즉시 매진 모달 표시
-      if (state.settings.mode === 'normal' && getTotalRemainSeats() === 0) {
-        showSoldOutChallengeModal();
+      if (state.settings.mode === 'normal' && getTotalRemainingSeats() === 0 && !state.soldOutModalShown) {
+        setTimeout(() => {
+          if (state.step === 4 && getTotalRemainingSeats() === 0) showSoldOutModal();
+        }, 350);
       }
     }
 
@@ -1806,13 +1846,16 @@
       };
 
       const filteredZones = CONCERT_INFO.zones.filter((z) => state.floorFilter === 'ALL' || z.floor === state.floorFilter);
+      const totalRem = getTotalRemainingSeats();
 
       container.innerHTML = `
         <div class="space-y-3">
           <div class="p-3 rounded-3xl bg-white text-gray-900 shadow-lg border border-gray-200">
             <div class="flex items-center justify-between text-[11px] font-bold text-gray-500 mb-1.5 px-1">
               <span>구역을 터치해 좌석을 선택하세요</span>
-              <span class="text-[#7C3AED] font-extrabold">${state.settings.mode === 'cancel' ? '🍇 취소표 탐색중' : '실시간 잔여석'}</span>
+              <span class="text-[#7C3AED] font-extrabold">
+                ${state.settings.mode === 'cancel' ? '🍇 취소표 탐색중' : `잔여 ${totalRem}석`}
+              </span>
             </div>
 
             <svg viewBox="0 0 420 405" class="w-full h-auto select-none">
@@ -2137,13 +2180,13 @@
         return;
       }
 
-      if (state.selectedSeats.length >= state.settings.ticketCount) {
+      if (state.selectedSeats.length >= 1) {
         SoundFX.error();
-        showToast(`최대 ${state.settings.ticketCount}매까지만 선택할 수 있습니다.`, 'warn');
+        showToast('회당 최대 1매까지만 선택할 수 있습니다.', 'warn');
         return;
       }
 
-      const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
       const clickIseonjwaProb = diff.baseIseonjwa * 0.42;
       if (Math.random() < clickIseonjwaProb) {
         seat.status = 'sold';
@@ -2181,8 +2224,8 @@
       container.innerHTML = `
         <div class="p-4 rounded-3xl bg-[#131824] border border-[#263047] space-y-3.5">
           <div>
-            <h3 class="text-sm font-black text-white">등급별 자동 배정</h3>
-            <p class="text-[11px] text-gray-400 mt-0.5">원하는 좌석 등급을 선택하면 잔여 좌석 중 자동 선점합니다.</p>
+            <h3 class="text-sm font-black text-white">등급별 자동 배정 (1매)</h3>
+            <p class="text-[11px] text-gray-400 mt-0.5">원하는 좌석 등급을 선택하면 잔여 좌석 중 1매를 자동 선점합니다.</p>
           </div>
 
           <div class="space-y-2">
@@ -2208,7 +2251,7 @@
           </div>
 
           <button id="btnRunAutoAssign" type="button" class="w-full py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-black btn-press">
-            ⚡ 선택한 등급으로 ${state.settings.ticketCount}매 자동 배정하기
+            ⚡ 선택한 등급으로 1매 자동 배정하기
           </button>
         </div>
       `;
@@ -2236,13 +2279,7 @@
           if (single) {
             single.status = 'selected';
             state.selectedSeats.push({
-              zoneId: z.id,
-              zoneName: z.name,
-              grade: z.grade,
-              price: z.price,
-              row: single.row,
-              col: single.col,
-              label: single.label
+              zoneId: z.id, zoneName: z.name, grade: z.grade, price: z.price, row: single.row, col: single.col, label: single.label
             });
             SoundFX.success();
             showToast(`${z.name} ${single.label} 자동 배정 완료!`, 'success');
@@ -2252,7 +2289,7 @@
         }
 
         SoundFX.error();
-        showToast('선택하신 등급에 잔여 좌석이 없습니다!', 'error');
+        showToast('선택하신 등급의 조건에 맞는 잔여 좌석이 없습니다!', 'error');
       };
     }
 
@@ -2261,8 +2298,7 @@
       if (!footer || state.step !== 4) return;
 
       const count = state.selectedSeats.length;
-      const need = state.settings.ticketCount;
-      const ready = count === need;
+      const ready = count === 1;
       const summaryText = count > 0
         ? state.selectedSeats.map((s) => `${s.zoneName} ${s.label}`).join(', ')
         : '좌석을 선택해 주세요';
@@ -2271,7 +2307,7 @@
         <div class="space-y-2">
           <div class="flex items-center justify-between text-[11px] px-0.5">
             <span class="text-gray-300 font-bold truncate">${summaryText}</span>
-            <span class="text-sky-300 font-black shrink-0 ml-2">${count}/${need}매</span>
+            <span class="text-sky-300 font-black shrink-0 ml-2">${count}/1매</span>
           </div>
           <button id="btnCompleteSeatSelection" type="button" class="w-full py-3.5 rounded-2xl text-sm font-black btn-press transition ${
             ready
@@ -2286,12 +2322,12 @@
       $('#btnCompleteSeatSelection').onclick = () => {
         if (!ready) {
           SoundFX.error();
-          showToast(`${need}매를 모두 선택해야 다음 단계로 이동합니다.`, 'warn');
+          showToast('1매를 선택해야 다음 단계로 이동합니다.', 'warn');
           return;
         }
 
-        const diff = DIFFICULTY_CFG[state.settings.difficulty];
-        if (Math.random() < diff.maxCompleteIseonjwa * 0.52) {
+        const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
+        if (Math.random() < diff.maxCompleteIseonjwa * 0.50) {
           const lost = state.selectedSeats.pop();
           const sObj = (state.seatMap[lost.zoneId] || []).find((s) => s.row === lost.row && s.col === lost.col);
           if (sObj) sObj.status = 'sold';
@@ -2315,8 +2351,23 @@
     }
 
     /* =========================================================================
-       11. STEP 5: 놀티켓 예매자 정보 입력 · 수령방법 · 결제수단
+       11. STEP 5: 놀티켓 엔진 예매자 입력 (난이도별 제한시간 초과 시 이선좌) & 결제
        ========================================================================= */
+    function isBookerInfoValid() {
+      const birthOk = /^\d{6}$/.test((state.bookerInfo.birth || '').trim());
+      const phoneOk = /^01\d{8,9}$/.test((state.bookerInfo.phone || '').trim());
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((state.bookerInfo.email || '').trim());
+      return { birthOk, phoneOk, emailOk, allOk: birthOk && phoneOk && emailOk };
+    }
+
+    function isDeliveryInfoValid() {
+      if (state.deliveryMethod !== 'delivery') return true;
+      const nameOk = (state.recipientInfo.name || '').trim().length >= 2;
+      const phoneOk = /^\d{10,11}$/.test((state.recipientInfo.phone || '').trim());
+      const addrOk = (state.recipientInfo.address || '').trim().length >= 4;
+      return nameOk && phoneOk && addrOk;
+    }
+
     function getSelectedPaymentLabel() {
       const instText = state.cardInstallment === '0' ? '일시불' : `${state.cardInstallment}개월`;
       if (state.paymentMethod === 'easypay') {
@@ -2325,79 +2376,45 @@
       return `신용카드(앱카드) · ${state.selectedCardCompany || '미선택'} (${instText})`;
     }
 
-    function isBookerInfoValid() {
-      const birthOk = /^\d{6}$/.test(state.bookerBirth);
-      const phoneOk = /^01\d{8,9}$/.test(state.bookerPhone);
-      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.bookerEmail);
-      return {
-        birthOk,
-        phoneOk,
-        emailOk,
-        all: birthOk && phoneOk && emailOk
-      };
-    }
-
-    function isDeliveryInfoValid() {
-      if (state.deliveryMethod !== 'delivery') return true;
-      return (
-        state.receiverName.trim().length >= 2 &&
-        /^01\d{8,9}$/.test(state.receiverPhone) &&
-        state.receiverAddress.trim().length >= 5
-      );
-    }
-
-    function clearStep5LimitTimer() {
-      if (state.timers.step5LimitTimeout) {
-        clearTimeout(state.timers.step5LimitTimeout);
-        state.timers.step5LimitTimeout = null;
-      }
-    }
-
-    function startStep5TenSecondTimer() {
+    function startStep5LimitTimer() {
       clearStep5LimitTimer();
-      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.normal;
-      const limitMs = (diff.step5LimitSec || 10) * 1000;
+      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
+      const limitSec = diff.step5LimitSec || 10;
 
-      state.timers.step5LimitTimeout = setTimeout(() => {
-        if (state.step !== 5 || state.isPayingLock) return;
-        const bValid = isBookerInfoValid();
-        if (bValid.all) return;
-
-        // 난이도별 제한 시간 내에 예매자 정보를 못 적으면 이선좌 발생 후 좌석 선택 화면으로 복귀
-        if (state.selectedSeats.length > 0) {
-          const lost = state.selectedSeats.pop();
-          const sObj = (state.seatMap[lost.zoneId] || []).find((s) => s.row === lost.row && s.col === lost.col);
-          if (sObj) sObj.status = 'sold';
-        }
-        state.metrics.iseonjwaCount++;
-        SoundFX.error();
-
-        showCustomModal({
-          badge: '이선좌 발생!',
-          title: '이미 선택된 좌석입니다',
-          message: '예매자 정보 입력 지연으로 선점한 좌석을 놓쳤습니다.\n좌석 선택 화면으로 돌아갑니다.',
-          btnText: '좌석 다시 고르기',
-          accent: 'rose',
-          onConfirm: () => {
-            enterStep4SeatSelection();
+      state.timers.step5LimitTimer = setTimeout(() => {
+        if (state.step !== 5) return;
+        const valid = isBookerInfoValid().allOk && isDeliveryInfoValid() && state.priceQtySelected === 1;
+        if (!valid) {
+          if (state.selectedSeats.length > 0) {
+            const lost = state.selectedSeats.pop();
+            const sObj = (state.seatMap[lost.zoneId] || []).find((s) => s.row === lost.row && s.col === lost.col);
+            if (sObj) sObj.status = 'sold';
           }
-        });
-      }, limitMs);
+          state.metrics.iseonjwaCount++;
+          SoundFX.error();
+          showCustomModal({
+            badge: '이선좌 발생!',
+            title: '이미 선택된 좌석입니다',
+            message: '예매자 정보 입력이 지연되어 다른 고객이 좌석을 선점했습니다.\n좌석 선택 화면으로 돌아갑니다.',
+            btnText: '좌석 다시 선택하기',
+            accent: 'rose',
+            onConfirm: () => enterStep4SeatSelection(false)
+          });
+        }
+      }, limitSec * 1000);
     }
 
     function enterStep5Payment() {
       state.step = 5;
       state.metrics.step5Start = performance.now();
+      state.priceQtySelected = 0;
       state.agreeAllTerms = false;
       state.agreeSubTerms = { refund: false, privacy: false, antiScalp: false };
 
-      const targetQty = state.selectedSeats.length;
-      if (state.priceConfirmedQty > targetQty) state.priceConfirmedQty = targetQty;
-
       const session = CONCERT_INFO.sessions.find((s) => s.id === state.selectedSessionId) || CONCERT_INFO.sessions[0];
-      const primarySeat = state.selectedSeats[0] || { grade: '일반석', price: 143000, zoneName: '', label: '' };
-      const ticketSum = state.selectedSeats.reduce((acc, s) => acc + s.price, 0);
-      const feeSum = state.selectedSeats.length * 2000;
+      const seat = state.selectedSeats[0];
+      const ticketSum = seat ? seat.price : 143000;
+      const feeSum = 2000;
 
       const calcGrandTotal = () => ticketSum + feeSum + (state.deliveryMethod === 'delivery' ? 3700 : 0);
 
@@ -2406,7 +2423,7 @@
         showBack: true,
         onBack: () => {
           clearStep5LimitTimer();
-          enterStep4SeatSelection();
+          enterStep4SeatSelection(false);
         },
         progressPct: 90,
         rightHtml: `
@@ -2420,150 +2437,178 @@
       content.scrollTop = 0;
       content.innerHTML = `
         <div class="p-4 space-y-3.5 step-enter">
-          <!-- 상단 공연 요약 -->
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-[#23192D] via-[#171B26] to-[#121621] border border-[#2C3347] space-y-1">
+          <!-- 상단 공연 & 좌석 요약 -->
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-1">
             <div class="text-xs font-black text-white truncate">쿠팡플레이와 함께하는 ${CONCERT_INFO.title}</div>
-            <div class="text-[11px] text-gray-300">${CONCERT_INFO.venue}</div>
-            <div class="text-xs font-extrabold text-white pt-0.5">${session.dateLabel} ${session.koTimeLabel}</div>
-            <div class="text-[11px] font-bold text-[#38BDF8] truncate">
-              ${state.selectedSeats.map((s) => `${s.zoneName} ${s.label}`).join(', ')}
-            </div>
+            <div class="text-[11px] text-gray-400">${CONCERT_INFO.venue}</div>
+            <div class="text-xs font-extrabold text-white pt-1">${session.dateLabel} ${session.koTimeLabel}</div>
+            <div class="text-[11px] font-bold text-[#00A7F6]">${seat ? `${seat.zoneName} ${seat.label}` : ''}</div>
           </div>
 
-          <!-- 1) 매수/가격 선택 (화살표로 올리기) -->
+          <!-- 1) 1매 가격 선택 (화살표로 수량 1 선택) -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
             <div class="flex items-center justify-between">
-              <h3 class="text-xs font-black text-white">${primarySeat.grade} ${targetQty}매의 가격을 선택해주세요</h3>
-              <span id="lblQtyCheckBadge" class="text-[10px] font-extrabold ${state.priceConfirmedQty === targetQty ? 'text-emerald-400' : 'text-amber-300'}">
-                ${state.priceConfirmedQty === targetQty ? '매수 확인완료' : `화살표로 ${targetQty}매 선택`}
-              </span>
+              <h3 class="text-sm font-black text-white">${seat ? seat.grade : '일반석'} 1매의 가격을 선택해주세요</h3>
+              <span class="text-[10px] font-bold text-amber-300">▲ 눌러 1매 선택</span>
             </div>
 
-            <div class="p-3 rounded-xl bg-[#0E121B] border border-[#232B3E] flex items-center justify-between">
+            <div class="p-3.5 rounded-xl bg-[#0E121B] border border-[#232B3E] flex items-center justify-between">
               <div>
                 <div class="text-[11px] text-gray-400 font-bold">일반</div>
-                <div class="text-base font-black text-white tabular-nums mt-0.5">${formatWon(primarySeat.price)}</div>
+                <div class="text-base font-black text-white tabular-nums mt-0.5">${formatWon(ticketSum)}</div>
               </div>
-              <div class="flex items-center rounded-xl bg-[#161C29] border border-[#2B354D] overflow-hidden">
-                <span id="lblSelectedQtyNum" class="w-10 text-center text-sm font-black text-rose-400 tabular-nums">${state.priceConfirmedQty}</span>
-                <div class="flex flex-col border-l border-[#2B354D]">
-                  <button id="btnQtyUp" type="button" class="px-2.5 py-1 hover:bg-[#242E42] text-[10px] font-black text-gray-200 btn-press">▲</button>
-                  <button id="btnQtyDown" type="button" class="px-2.5 py-1 hover:bg-[#242E42] border-t border-[#2B354D] text-[10px] font-black text-gray-200 btn-press">▼</button>
+              <div class="flex items-center rounded-xl bg-[#161C29] border border-[#2C354D] overflow-hidden">
+                <span id="lblPriceQty" class="w-10 text-center text-sm font-black tabular-nums ${state.priceQtySelected === 1 ? 'text-emerald-400' : 'text-rose-400'}">
+                  ${state.priceQtySelected}
+                </span>
+                <div class="flex flex-col border-l border-[#2C354D]">
+                  <button id="btnQtyUp" type="button" class="px-2.5 py-1 text-[10px] text-gray-200 hover:bg-[#232C40] btn-press">▲</button>
+                  <button id="btnQtyDown" type="button" class="px-2.5 py-1 text-[10px] text-gray-400 hover:bg-[#232C40] border-t border-[#2C354D] btn-press">▼</button>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- 2) 예매자 정보 입력 (생년월일·휴대폰·이메일 직접 입력, 10초 초과 시 이선좌) -->
+          <!-- 2) 예매자 정보 입력 (직접 타이핑 전용 · 자동채움 없음) -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <h3 class="text-xs font-black text-white">예매자 정보 입력</h3>
-            </div>
+            <h3 class="text-sm font-black text-white">예매자 정보 입력</h3>
 
             <!-- 예매자 이름 (고정) -->
-            <div class="px-3 py-2.5 rounded-xl bg-[#1B202E] border border-[#283044]">
-              <div class="text-[10px] text-gray-400 font-bold">예매자 이름</div>
-              <div class="text-xs font-extrabold text-gray-300 mt-0.5">${state.nickname || '도전자'}</div>
+            <div class="p-3 rounded-xl bg-[#1B202C] border border-[#2A3244]">
+              <div class="text-[10px] font-bold text-gray-400">예매자 이름</div>
+              <div class="text-xs font-extrabold text-gray-200 mt-0.5">${state.nickname || '최철훈'}</div>
             </div>
 
             <!-- 생년월일 -->
-            <div id="boxBookerBirth" class="px-3 py-2 rounded-xl bg-[#0E121B] border border-[#263047] flex items-center justify-between gap-2 transition">
+            <div id="boxInputBirth" class="p-3 rounded-xl bg-[#0E121B] border border-[#252E44] flex items-center justify-between gap-2 transition">
               <div class="flex-1 min-w-0">
-                <div class="text-[10px] text-gray-400 font-bold">생년월일 (6자리 예: 040512)</div>
-                <input id="inputBookerBirth" type="text" inputmode="numeric" maxlength="6" value="${state.bookerBirth}" placeholder="생년월일 6자리 입력" class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5 tabular-nums" />
+                <label class="block text-[10px] font-bold text-gray-400">생년월일 (6자리 예: 990101)</label>
+                <input
+                  id="inputBookerBirth"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="6"
+                  value="${state.bookerInfo.birth}"
+                  placeholder="생년월일 6자리 입력"
+                  class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5 tabular-nums"
+                />
               </div>
-              <span id="chkBookerBirth" class="w-5 h-5 rounded-full bg-[#1D2434] text-gray-600 text-[10px] font-black flex items-center justify-center shrink-0">✓</span>
+              <span id="chkBirthIcon" class="w-5 h-5 rounded-full border border-gray-600 text-[10px] flex items-center justify-center text-gray-600 shrink-0">✓</span>
             </div>
 
             <!-- 휴대폰번호 -->
-            <div id="boxBookerPhone" class="px-3 py-2 rounded-xl bg-[#0E121B] border border-[#263047] flex items-center justify-between gap-2 transition">
+            <div id="boxInputPhone" class="p-3 rounded-xl bg-[#0E121B] border border-[#252E44] flex items-center justify-between gap-2 transition">
               <div class="flex-1 min-w-0">
-                <div class="text-[10px] text-gray-400 font-bold">휴대폰번호 ('-' 없이 숫자만)</div>
-                <input id="inputBookerPhone" type="tel" inputmode="numeric" maxlength="11" value="${state.bookerPhone}" placeholder="01012345678" class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5 tabular-nums" />
+                <label class="block text-[10px] font-bold text-gray-400">휴대폰번호 ('-' 없이 숫자만)</label>
+                <input
+                  id="inputBookerPhone"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="11"
+                  value="${state.bookerInfo.phone}"
+                  placeholder="01012345678"
+                  class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5 tabular-nums"
+                />
               </div>
-              <span id="chkBookerPhone" class="w-5 h-5 rounded-full bg-[#1D2434] text-gray-600 text-[10px] font-black flex items-center justify-center shrink-0">✓</span>
+              <span id="chkPhoneIcon" class="w-5 h-5 rounded-full border border-gray-600 text-[10px] flex items-center justify-center text-gray-600 shrink-0">✓</span>
             </div>
 
             <!-- 이메일주소 -->
-            <div id="boxBookerEmail" class="px-3 py-2 rounded-xl bg-[#0E121B] border border-[#263047] flex items-center justify-between gap-2 transition">
+            <div id="boxInputEmail" class="p-3 rounded-xl bg-[#0E121B] border border-[#252E44] flex items-center justify-between gap-2 transition">
               <div class="flex-1 min-w-0">
-                <div class="text-[10px] text-gray-400 font-bold">이메일주소</div>
-                <input id="inputBookerEmail" type="email" value="${state.bookerEmail}" placeholder="example@naver.com" class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5" />
+                <label class="block text-[10px] font-bold text-gray-400">이메일주소</label>
+                <input
+                  id="inputBookerEmail"
+                  type="email"
+                  value="${state.bookerInfo.email}"
+                  placeholder="example@naver.com"
+                  class="w-full bg-transparent text-xs font-extrabold text-white placeholder-gray-600 focus:outline-none mt-0.5"
+                />
               </div>
-              <span id="chkBookerEmail" class="w-5 h-5 rounded-full bg-[#1D2434] text-gray-600 text-[10px] font-black flex items-center justify-center shrink-0">✓</span>
+              <span id="chkEmailIcon" class="w-5 h-5 rounded-full border border-gray-600 text-[10px] flex items-center justify-center text-gray-600 shrink-0">✓</span>
             </div>
           </div>
 
-          <!-- 3) 티켓수령방법 선택 (현장수령 vs 배송 3,700원) -->
+          <!-- 3) 티켓수령방법 선택 (현장수령 vs 배송 3700) -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
-            <h3 class="text-xs font-black text-white">티켓수령방법 선택</h3>
+            <h3 class="text-sm font-black text-white">티켓수령방법 선택</h3>
 
             <div class="grid grid-cols-2 gap-2">
-              <button data-deliv="onsite" type="button" class="deliv-btn btn-press py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition ${
-                state.deliveryMethod === 'onsite' ? 'bg-rose-500/15 border-rose-500 text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
+              <button data-deliv="onsite" type="button" class="deliv-btn btn-press py-3 px-2.5 rounded-xl border-2 text-xs font-extrabold transition ${
+                state.deliveryMethod === 'onsite' ? 'bg-[#E11D48]/15 border-[#E11D48] text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
               }">
                 🎫 현장수령 (빠름)
               </button>
-              <button data-deliv="delivery" type="button" class="deliv-btn btn-press py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition ${
-                state.deliveryMethod === 'delivery' ? 'bg-rose-500/15 border-rose-500 text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
+              <button data-deliv="delivery" type="button" class="deliv-btn btn-press py-3 px-2.5 rounded-xl border-2 text-xs font-extrabold transition ${
+                state.deliveryMethod === 'delivery' ? 'bg-[#E11D48]/15 border-[#E11D48] text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
               }">
                 📦 배송 (3,700원)
               </button>
             </div>
 
-            <!-- 배송 선택 시 상세 안내 및 티켓 받으시는 분 입력 영역 -->
-            <div id="deliveryDetailSection" class="${state.deliveryMethod === 'delivery' ? '' : 'hidden'} space-y-2.5 pt-1">
-              <div class="p-2.5 rounded-xl bg-[#0E121B] border border-[#232B3E] text-[10.5px] text-gray-300 space-y-0.5 leading-relaxed">
-                <div class="text-rose-400 font-bold">· 2027년 01월 25일 일괄 배송되는 상품입니다.</div>
-                <div>· 예매 건당 각각 티켓이 배송됩니다. (묶음 배송 불가)</div>
-                <div>· 배송 시작 후 주소 변경 불가합니다.</div>
-              </div>
-
-              <div class="flex items-center justify-between pt-1">
-                <span class="text-xs font-black text-white">티켓을 받으시는 분</span>
-                <button id="btnCopyFromBooker" type="button" class="px-2 py-1 rounded-lg bg-[#1E2638] text-[10px] font-bold text-sky-300 btn-press">
-                  예매자 정보와 동일
-                </button>
-              </div>
-
-              <input id="inputReceiverName" type="text" value="${state.receiverName}" placeholder="받으시는분 이름" class="w-full px-3 py-2.5 rounded-xl bg-[#0E121B] border border-[#263047] text-xs font-bold text-white placeholder-gray-500 focus:border-[#00A7F6] focus:outline-none" />
-              <input id="inputReceiverPhone" type="tel" inputmode="numeric" maxlength="11" value="${state.receiverPhone}" placeholder="연락처 '-' 없이 숫자만 입력" class="w-full px-3 py-2.5 rounded-xl bg-[#0E121B] border border-[#263047] text-xs font-bold text-white placeholder-gray-500 focus:border-[#00A7F6] focus:outline-none tabular-nums" />
-              <input id="inputReceiverAltPhone" type="tel" inputmode="numeric" maxlength="11" value="${state.receiverAltPhone}" placeholder="추가 연락처 '-' 없이 숫자만 입력 (선택)" class="w-full px-3 py-2.5 rounded-xl bg-[#0E121B] border border-[#263047] text-xs font-bold text-white placeholder-gray-500 focus:border-[#00A7F6] focus:outline-none tabular-nums" />
-
-              <div class="p-3 rounded-xl bg-[#0E121B] border border-[#263047] flex items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <div class="text-[10px] text-gray-400 font-bold">배송 주소</div>
-                  <div id="lblReceiverAddress" class="text-xs font-bold mt-0.5 truncate ${state.receiverAddress ? 'text-white' : 'text-gray-500'}">
-                    ${state.receiverAddress || '주소를 입력해 주세요'}
-                  </div>
-                </div>
-                <button id="btnOpenAddressSearch" type="button" class="px-2.5 py-1.5 rounded-lg bg-[#1E2638] hover:bg-[#28334E] border border-[#34405E] text-[11px] font-extrabold text-gray-200 shrink-0 btn-press">
+            <!-- 배송 선택 시 등장하는 '티켓을 받으시는 분' -->
+            <div id="deliveryRecipientSection" class="${state.deliveryMethod === 'delivery' ? '' : 'hidden'} pt-2 border-t border-[#232A3B] space-y-2.5">
+              <div class="text-xs font-black text-white">티켓을 받으시는 분</div>
+              <input
+                id="inputRecipName"
+                type="text"
+                value="${state.recipientInfo.name}"
+                placeholder="받으시는분 이름"
+                class="w-full p-3 rounded-xl bg-[#0E121B] border border-[#252E44] text-xs font-bold text-white placeholder-gray-600 focus:border-[#00A7F6] focus:outline-none"
+              />
+              <input
+                id="inputRecipPhone"
+                type="text"
+                inputmode="numeric"
+                maxlength="11"
+                value="${state.recipientInfo.phone}"
+                placeholder="연락처 ('-' 없이 숫자만 입력)"
+                class="w-full p-3 rounded-xl bg-[#0E121B] border border-[#252E44] text-xs font-bold text-white placeholder-gray-600 focus:border-[#00A7F6] focus:outline-none tabular-nums"
+              />
+              <input
+                id="inputRecipSubPhone"
+                type="text"
+                inputmode="numeric"
+                maxlength="11"
+                value="${state.recipientInfo.subPhone}"
+                placeholder="추가 연락처 ('-' 없이 숫자만 입력)"
+                class="w-full p-3 rounded-xl bg-[#0E121B] border border-[#252E44] text-xs font-bold text-white placeholder-gray-600 focus:border-[#00A7F6] focus:outline-none tabular-nums"
+              />
+              <div class="flex items-center gap-2">
+                <input
+                  id="inputRecipAddress"
+                  type="text"
+                  value="${state.recipientInfo.address}"
+                  placeholder="배송 주소 입력"
+                  class="flex-1 p-3 rounded-xl bg-[#0E121B] border border-[#252E44] text-xs font-bold text-white placeholder-gray-600 focus:border-[#00A7F6] focus:outline-none"
+                />
+                <button id="btnQuickAddrSearch" type="button" class="px-3 py-3 rounded-xl bg-[#1E2638] hover:bg-[#28334B] border border-[#323F5C] text-[11px] font-extrabold text-sky-300 shrink-0 btn-press">
                   ✎ 주소입력
                 </button>
               </div>
             </div>
           </div>
 
-          <!-- 4) 결제 수단 선택 (앱카드 / 간편결제) -->
+          <!-- 4) 결제 수단 선택 (앱카드 / 간편결제 전용) -->
           <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="text-xs font-black text-white">결제 수단 선택</h3>
-              <span class="text-[10px] font-bold text-sky-300 bg-[#00A7F6]/15 border border-[#00A7F6]/35 px-2 py-0.5 rounded">앱카드·간편결제 권장</span>
+              <h3 class="text-sm font-black text-white">결제 수단 선택</h3>
+              <span class="text-[10px] font-bold text-sky-300 bg-[#00A7F6]/15 border border-[#00A7F6]/35 px-2 py-0.5 rounded">카드·간편결제 전용</span>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               ${[
-                { id: 'card',    label: '신용카드 (앱카드)', badge: '최속추천' },
+                { id: 'card',    label: '신용카드 (앱카드)', badge: '추천' },
                 { id: 'easypay', label: '간편결제 (쿠페이 등)', badge: '' }
               ].map((tab) => {
                 const active = state.paymentMethod === tab.id;
                 return `
-                  <button data-pay-tab="${tab.id}" type="button" class="pay-tab-btn btn-press py-2.5 px-2.5 rounded-xl border-2 text-center transition relative ${
+                  <button data-pay-tab="${tab.id}" type="button" class="pay-tab-btn btn-press py-3 px-2.5 rounded-xl border-2 text-center transition relative ${
                     active
                       ? 'bg-[#00A7F6]/15 border-[#00A7F6] text-white'
                       : 'bg-[#11151E] border-[#252B3B] text-gray-300 hover:border-[#343E57]'
                   }">
-                    ${tab.badge ? `<span class="block text-[9px] font-black text-[#00A7F6] leading-none mb-0.5">${tab.badge}</span>` : ''}
+                    ${tab.badge ? `<span class="block text-[9px] font-black text-[#00A7F6] leading-none mb-1">${tab.badge}</span>` : ''}
                     <span class="text-xs font-extrabold block truncate">${tab.label}</span>
                   </button>
                 `;
@@ -2573,8 +2618,8 @@
             <div id="paymentDetailArea"></div>
           </div>
 
-          <!-- 5) 필수 약관 동의 -->
-          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2">
+          <!-- 5) 결제 필수 약관 동의 -->
+          <div class="p-4 rounded-2xl bg-[#151922] border border-[#252B3B] space-y-2.5">
             <label class="flex items-center gap-2.5 pb-2 border-b border-[#232A3B] cursor-pointer">
               <input id="chkAgreeAllTerms" type="checkbox" ${state.agreeAllTerms ? 'checked' : ''} class="w-4 h-4 rounded accent-[#00A7F6]" />
               <span class="text-xs font-black text-white">결제 및 취소 수수료 약관 전체 동의</span>
@@ -2598,150 +2643,105 @@
         </div>
       `;
 
-      // 매수 화살표 이벤트
-      const syncQtyUI = () => {
-        $('#lblSelectedQtyNum').textContent = state.priceConfirmedQty;
-        const ok = state.priceConfirmedQty === targetQty;
-        const badge = $('#lblQtyCheckBadge');
-        badge.textContent = ok ? '매수 확인완료' : `화살표로 ${targetQty}매 선택`;
-        badge.className = `text-[10px] font-extrabold ${ok ? 'text-emerald-400' : 'text-amber-300'}`;
+      const syncValidationVisuals = () => {
+        const { birthOk, phoneOk, emailOk } = isBookerInfoValid();
+
+        const setFieldStyle = (boxId, iconId, ok) => {
+          const box = $(boxId);
+          const icon = $(iconId);
+          if (!box || !icon) return;
+          box.className = `p-3 rounded-xl bg-[#0E121B] border flex items-center justify-between gap-2 transition ${
+            ok ? 'border-emerald-500/70' : 'border-[#252E44]'
+          }`;
+          icon.className = `w-5 h-5 rounded-full text-[10px] flex items-center justify-center shrink-0 font-black ${
+            ok ? 'bg-emerald-500 text-gray-950' : 'border border-gray-600 text-gray-600'
+          }`;
+        };
+
+        setFieldStyle('#boxInputBirth', '#chkBirthIcon', birthOk);
+        setFieldStyle('#boxInputPhone', '#chkPhoneIcon', phoneOk);
+        setFieldStyle('#boxInputEmail', '#chkEmailIcon', emailOk);
+
         updateStep5Footer(calcGrandTotal());
       };
 
+      // 매수 화살표 이벤트 (최대 1매)
       $('#btnQtyUp').onclick = () => {
         SoundFX.click();
-        if (state.priceConfirmedQty < targetQty) {
-          state.priceConfirmedQty++;
-          syncQtyUI();
+        state.priceQtySelected = 1;
+        const lbl = $('#lblPriceQty');
+        if (lbl) {
+          lbl.textContent = '1';
+          lbl.className = 'w-10 text-center text-sm font-black tabular-nums text-emerald-400';
         }
+        updateStep5Footer(calcGrandTotal());
       };
       $('#btnQtyDown').onclick = () => {
         SoundFX.click();
-        if (state.priceConfirmedQty > 0) {
-          state.priceConfirmedQty--;
-          syncQtyUI();
+        state.priceQtySelected = 0;
+        const lbl = $('#lblPriceQty');
+        if (lbl) {
+          lbl.textContent = '0';
+          lbl.className = 'w-10 text-center text-sm font-black tabular-nums text-rose-400';
         }
-      };
-
-      // 예매자 정보 실시간 체크마크 업데이트
-      const syncBookerValidationUI = () => {
-        const v = isBookerInfoValid();
-        if (v.all) {
-          clearStep5LimitTimer();
-        }
-        const applyFieldStyle = (boxSel, chkSel, isValid) => {
-          const box = $(boxSel);
-          const chk = $(chkSel);
-          if (!box || !chk) return;
-          box.className = `px-3 py-2 rounded-xl bg-[#0E121B] border flex items-center justify-between gap-2 transition ${
-            isValid ? 'border-emerald-500/80' : 'border-[#263047]'
-          }`;
-          chk.className = `w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shrink-0 transition ${
-            isValid ? 'bg-emerald-500 text-white' : 'bg-[#1D2434] text-gray-600'
-          }`;
-        };
-        applyFieldStyle('#boxBookerBirth', '#chkBookerBirth', v.birthOk);
-        applyFieldStyle('#boxBookerPhone', '#chkBookerPhone', v.phoneOk);
-        applyFieldStyle('#boxBookerEmail', '#chkBookerEmail', v.emailOk);
         updateStep5Footer(calcGrandTotal());
       };
 
+      // 예매자 정보 입력 이벤트
       $('#inputBookerBirth').oninput = (e) => {
-        state.bookerBirth = e.target.value.replace(/\D/g, '').slice(0, 6);
-        e.target.value = state.bookerBirth;
-        syncBookerValidationUI();
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+        state.bookerInfo.birth = e.target.value;
+        syncValidationVisuals();
       };
       $('#inputBookerPhone').oninput = (e) => {
-        state.bookerPhone = e.target.value.replace(/\D/g, '').slice(0, 11);
-        e.target.value = state.bookerPhone;
-        syncBookerValidationUI();
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11);
+        state.bookerInfo.phone = e.target.value;
+        syncValidationVisuals();
       };
       $('#inputBookerEmail').oninput = (e) => {
-        state.bookerEmail = e.target.value.trim();
-        syncBookerValidationUI();
+        state.bookerInfo.email = e.target.value;
+        syncValidationVisuals();
       };
 
-      // 티켓 수령방법 선택 이벤트
+      // 수령방법 전환 이벤트
       $$('.deliv-btn').forEach((btn) => {
         btn.onclick = () => {
           SoundFX.click();
           state.deliveryMethod = btn.dataset.deliv;
           $$('.deliv-btn').forEach((b) => {
             const act = b.dataset.deliv === state.deliveryMethod;
-            b.className = `deliv-btn btn-press py-2.5 px-3 rounded-xl border-2 text-xs font-extrabold transition ${
-              act ? 'bg-rose-500/15 border-rose-500 text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
+            b.className = `deliv-btn btn-press py-3 px-2.5 rounded-xl border-2 text-xs font-extrabold transition ${
+              act ? 'bg-[#E11D48]/15 border-[#E11D48] text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-400'
             }`;
           });
-          const detailSec = $('#deliveryDetailSection');
-          if (detailSec) {
-            if (state.deliveryMethod === 'delivery') detailSec.classList.remove('hidden');
-            else detailSec.classList.add('hidden');
-          }
+          const sec = $('#deliveryRecipientSection');
+          if (sec) sec.classList.toggle('hidden', state.deliveryMethod !== 'delivery');
           updateStep5Footer(calcGrandTotal());
         };
       });
 
-      // 배송 수령인 정보 이벤트
-      $('#btnCopyFromBooker').onclick = () => {
-        SoundFX.click();
-        state.receiverName = state.nickname || '도전자';
-        state.receiverPhone = state.bookerPhone || '01012345678';
-        $('#inputReceiverName').value = state.receiverName;
-        $('#inputReceiverPhone').value = state.receiverPhone;
+      // 배송지 입력 이벤트
+      $('#inputRecipName').oninput = (e) => {
+        state.recipientInfo.name = e.target.value;
         updateStep5Footer(calcGrandTotal());
       };
-
-      $('#inputReceiverName').oninput = (e) => {
-        state.receiverName = e.target.value;
+      $('#inputRecipPhone').oninput = (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11);
+        state.recipientInfo.phone = e.target.value;
         updateStep5Footer(calcGrandTotal());
       };
-      $('#inputReceiverPhone').oninput = (e) => {
-        state.receiverPhone = e.target.value.replace(/\D/g, '').slice(0, 11);
-        e.target.value = state.receiverPhone;
+      $('#inputRecipSubPhone').oninput = (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 11);
+        state.recipientInfo.subPhone = e.target.value;
+      };
+      $('#inputRecipAddress').oninput = (e) => {
+        state.recipientInfo.address = e.target.value;
         updateStep5Footer(calcGrandTotal());
       };
-      $('#inputReceiverAltPhone').oninput = (e) => {
-        state.receiverAltPhone = e.target.value.replace(/\D/g, '').slice(0, 11);
-        e.target.value = state.receiverAltPhone;
-      };
-
-      // 주소검색 모달 열기
-      $('#btnOpenAddressSearch').onclick = () => {
+      $('#btnQuickAddrSearch').onclick = () => {
         SoundFX.click();
-        $('#addressModal').classList.remove('hidden');
-      };
-      $('#btnCloseAddressModal').onclick = () => {
-        SoundFX.click();
-        $('#addressModal').classList.add('hidden');
-      };
-      $$('.preset-addr-btn').forEach((btn) => {
-        btn.onclick = () => {
-          SoundFX.click();
-          $('#inputRoadSearch').value = btn.dataset.presetAddr;
-          $('#inputDetailAddr').focus();
-        };
-      });
-      $('#btnSearchRoad').onclick = () => {
-        SoundFX.click();
-        if (!($('#inputRoadSearch').value || '').trim()) {
-          $('#inputRoadSearch').value = '(05540) 서울 송파구 올림픽로 424 (방이동)';
-        }
-        showToast('도로명 주소가 선택되었습니다. 상세주소를 입력해 주세요.', 'info');
-      };
-      $('#btnConfirmAddress').onclick = () => {
-        const road = ($('#inputRoadSearch').value || '').trim();
-        const detail = ($('#inputDetailAddr').value || '').trim();
-        if (!road) {
-          SoundFX.error();
-          showToast('도로명 주소를 먼저 선택하거나 입력해 주세요!', 'warn');
-          return;
-        }
-        SoundFX.click();
-        state.receiverAddress = detail ? `${road} ${detail}` : road;
-        const addrLbl = $('#lblReceiverAddress');
-        addrLbl.textContent = state.receiverAddress;
-        addrLbl.className = 'text-xs font-bold mt-0.5 truncate text-white';
-        $('#addressModal').classList.add('hidden');
+        state.recipientInfo.address = '서울특별시 송파구 올림픽로 424 (방이동)';
+        $('#inputRecipAddress').value = state.recipientInfo.address;
         updateStep5Footer(calcGrandTotal());
       };
 
@@ -2752,7 +2752,7 @@
           state.paymentMethod = btn.dataset.payTab;
           $$('.pay-tab-btn').forEach((b) => {
             const act = b.dataset.payTab === state.paymentMethod;
-            b.className = `pay-tab-btn btn-press py-2.5 px-2.5 rounded-xl border-2 text-center transition relative ${
+            b.className = `pay-tab-btn btn-press py-3 px-2.5 rounded-xl border-2 text-center transition relative ${
               act ? 'bg-[#00A7F6]/15 border-[#00A7F6] text-white' : 'bg-[#11151E] border-[#252B3B] text-gray-300 hover:border-[#343E57]'
             }`;
           });
@@ -2790,10 +2790,9 @@
         };
       });
 
-      syncBookerValidationUI();
       renderPaymentDetailArea(calcGrandTotal());
-      updateStep5Footer(calcGrandTotal());
-      startStep5TenSecondTimer();
+      syncValidationVisuals();
+      startStep5LimitTimer();
     }
 
     function renderPaymentDetailArea(grandTotal) {
@@ -2803,12 +2802,12 @@
       if (state.paymentMethod === 'easypay') {
         area.innerHTML = `
           <div class="space-y-2">
-            <div class="text-[11px] font-bold text-gray-300">간편결제 수단 선택</div>
+            <div class="text-[11px] font-bold text-gray-300">간편결제 수단 선택 (무통장입금·휴대폰결제 미지원)</div>
             <div class="grid grid-cols-2 gap-1.5">
               ${PAYMENT_CONFIG.easyPayProviders.map((ep) => {
                 const active = state.selectedEasyPay === ep.id;
                 return `
-                  <button data-easypay="${ep.id}" type="button" class="easypay-btn btn-press p-2.5 rounded-xl border text-left flex items-center justify-between transition ${
+                  <button data-easypay="${ep.id}" type="button" class="easypay-btn btn-press p-3 rounded-xl border text-left flex items-center justify-between transition ${
                     active ? 'bg-[#00A7F6]/18 border-[#00A7F6] text-white' : 'bg-[#0E121B] border-[#252B3B] text-gray-300'
                   }">
                     <span class="text-xs font-extrabold">${ep.label}</span>
@@ -2833,14 +2832,14 @@
       area.innerHTML = `
         <div class="space-y-2.5">
           <div class="flex items-center justify-between text-[11px]">
-            <span class="font-bold text-gray-300">결제할 카드사 선택 (모바일 앱카드)</span>
+            <span class="font-bold text-gray-300">결제할 카드사를 선택해 주세요 (앱카드 결제)</span>
             <span class="text-sky-300 font-bold">${state.selectedCardCompany || '미선택'}</span>
           </div>
           <div class="grid grid-cols-3 gap-1.5">
             ${PAYMENT_CONFIG.cardCompanies.map((comp) => {
               const active = state.selectedCardCompany === comp.id;
               return `
-                <button data-card-comp="${comp.id}" type="button" class="card-comp-btn btn-press py-2 px-1.5 rounded-xl border text-[11px] font-bold transition truncate ${
+                <button data-card-comp="${comp.id}" type="button" class="card-comp-btn btn-press py-2.5 px-1.5 rounded-xl border text-[11px] font-bold transition truncate ${
                   active
                     ? 'bg-[#00A7F6]/18 border-[#00A7F6] text-white shadow-sm'
                     : 'bg-[#0E121B] border-[#252B3B] text-gray-300 hover:border-[#394561]'
@@ -2880,72 +2879,46 @@
       }
     }
 
-    /* 실제 캡처 화면과 같은 하단 2분할 바: [좌측 빨간 결제금액] + [우측 상태별 액션 버튼] */
     function updateStep5Footer(grandTotal) {
       const footer = $('#appFooter');
       if (!footer || state.step !== 5) return;
 
-      const targetQty = state.selectedSeats.length;
-      const qtyOk = state.priceConfirmedQty === targetQty;
-      const bookerOk = isBookerInfoValid().all;
+      const qtyOk = state.priceQtySelected === 1;
+      const bookerOk = isBookerInfoValid().allOk;
       const delivOk = isDeliveryInfoValid();
       const termsOk = state.agreeSubTerms.refund && state.agreeSubTerms.privacy && state.agreeSubTerms.antiScalp;
+      const allReady = qtyOk && bookerOk && delivOk && termsOk;
 
-      let rightLabel = '결제하기';
-      let allReady = false;
-
-      if (!qtyOk) {
-        rightLabel = `가격 매수(${targetQty}매)를 선택해 주세요`;
-      } else if (!bookerOk) {
-        rightLabel = '예매자 정보(생년월일·휴대폰·이메일) 입력';
-      } else if (!delivOk) {
-        rightLabel = '배송정보를 입력해 주세요';
-      } else if (!termsOk) {
-        rightLabel = '필수 약관에 동의해 주세요';
-      } else {
-        rightLabel = '결제하기';
-        allReady = true;
-      }
+      let guideLabel = '결제하기';
+      if (!qtyOk) guideLabel = '상단 가격 매수(▲ 1매)를 선택해 주세요';
+      else if (!bookerOk) guideLabel = '예매자 정보(생년월일·휴대폰·이메일)를 입력해 주세요';
+      else if (!delivOk) guideLabel = '배송 받으시는 분 정보를 입력해 주세요';
+      else if (!termsOk) guideLabel = '필수 약관 3가지에 모두 동의해 주세요';
 
       footer.innerHTML = `
-        <div class="grid grid-cols-2 rounded-2xl overflow-hidden shadow-lg">
-          <div class="bg-[#E11D48] px-3 py-3 flex flex-col justify-center">
-            <span class="text-[10px] font-bold text-rose-100 leading-none">결제금액</span>
-            <span class="text-sm font-black text-white tabular-nums mt-0.5">${formatWon(grandTotal)}</span>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="py-3 px-3 rounded-2xl bg-[#E11D48] text-white flex flex-col justify-center">
+            <span class="text-[10px] font-bold opacity-90">결제금액 (수수료 포함)</span>
+            <span class="text-sm font-black tabular-nums">${formatWon(grandTotal)}</span>
           </div>
-          <button id="btnProceedPay" type="button" class="px-3 py-3 text-xs font-black text-center leading-tight btn-press transition ${
+          <button id="btnProceedPay" type="button" class="py-3 px-2.5 rounded-2xl text-xs font-black btn-press transition leading-tight ${
             allReady
-              ? 'bg-[#00A7F6] hover:bg-[#0295DB] text-white'
-              : 'bg-[#3A4152] text-gray-200'
+              ? 'bg-[#00A7F6] hover:bg-[#0295DB] text-white shadow-lg shadow-sky-500/25'
+              : 'bg-[#252C3D] text-gray-400'
           }">
-            ${rightLabel}
+            ${guideLabel}
           </button>
         </div>
       `;
 
       $('#btnProceedPay').onclick = () => {
-        if (!qtyOk) {
+        if (!allReady) {
           SoundFX.error();
-          showToast(`상단 가격 화살표(▲)를 눌러 ${targetQty}매를 선택해 주세요!`, 'warn');
+          showToast(guideLabel, 'warn');
           return;
         }
-        if (!bookerOk) {
-          SoundFX.error();
-          showToast('예매자 생년월일(6자리)·휴대폰번호·이메일을 정확히 입력해 주세요!', 'warn');
-          return;
-        }
-        if (!delivOk) {
-          SoundFX.error();
-          showToast('티켓을 받으시는 분 이름·연락처·배송주소를 입력해 주세요!', 'warn');
-          return;
-        }
-        if (!termsOk) {
-          SoundFX.error();
-          showToast('필수 약관 3가지에 모두 동의해 주세요!', 'warn');
-          return;
-        }
-        SoundFX.click();
         clearStep5LimitTimer();
+        SoundFX.click();
         openSecurityKeypadModal(grandTotal);
       };
     }
@@ -3050,16 +3023,16 @@
        13. STEP 6: 예매 완료 & 모바일 스마트 티켓 결과 리포트
        ========================================================================= */
     function computeGrade(effectiveSec) {
-      if (effectiveSec <= 13.5) return { grade: 'S+', label: '전설의 포도알 신', color: 'text-amber-300' };
-      if (effectiveSec <= 18.0) return { grade: 'S',  label: '1열 직관 성공러', color: 'text-emerald-300' };
-      if (effectiveSec <= 24.0) return { grade: 'A',  label: '실전 예매 합격권', color: 'text-sky-300' };
-      if (effectiveSec <= 32.0) return { grade: 'B',  label: '안정적인 티켓러', color: 'text-purple-300' };
+      if (effectiveSec <= 12.5) return { grade: 'S+', label: '전설의 포도알 신', color: 'text-amber-300' };
+      if (effectiveSec <= 16.5) return { grade: 'S',  label: '1열 직관 성공러', color: 'text-emerald-300' };
+      if (effectiveSec <= 22.0) return { grade: 'A',  label: '실전 예매 합격권', color: 'text-sky-300' };
+      if (effectiveSec <= 30.0) return { grade: 'B',  label: '안정적인 티켓러', color: 'text-purple-300' };
       return { grade: 'C', label: '조금 더 손속도 업!', color: 'text-gray-300' };
     }
 
     function enterStep6Result(grandTotal) {
       state.step = 6;
-      const diff = DIFFICULTY_CFG[state.settings.difficulty];
+      const diff = DIFFICULTY_CFG[state.settings.difficulty] || DIFFICULTY_CFG.hell;
       const session = CONCERT_INFO.sessions.find((s) => s.id === state.selectedSessionId) || CONCERT_INFO.sessions[0];
       const seatSummary = state.selectedSeats.map((s) => `${s.zoneName} ${s.label}`).join(', ');
       const bookingNo = `CP${new Date().getFullYear()}${Math.floor(10000000 + Math.random() * 90000000)}`;
@@ -3122,7 +3095,7 @@
               </div>
 
               <div class="p-3 rounded-2xl bg-purple-50 border border-purple-200">
-                <div class="text-[10px] font-extrabold text-purple-600">예매 좌석 (${state.selectedSeats.length}매) · ${state.deliveryMethod === 'delivery' ? '일괄배송' : '현장수령'}</div>
+                <div class="text-[10px] font-extrabold text-purple-600">예매 좌석 (1매 · ${state.deliveryMethod === 'delivery' ? '일괄배송' : '현장수령'})</div>
                 <div class="text-xs font-black text-gray-900 mt-0.5">${seatSummary}</div>
               </div>
 
